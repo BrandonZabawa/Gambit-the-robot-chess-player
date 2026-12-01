@@ -169,6 +169,8 @@ Storm, interview prep and learning. Priorities shift with Storm's competition sc
 
 ## 7. Branches
 
+This copy lives on the notebook practice branch; the authoritative copy is on `main`.
+
 | Branch | What it is |
 |---|---|
 | `main` | Working Python code: M4/M5 vision implemented with tests, Gazebo world, docs |
