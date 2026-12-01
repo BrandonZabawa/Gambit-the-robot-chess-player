@@ -54,6 +54,7 @@ This table describes the planned approach. Nothing here is validated yet, and ea
 - Camera-based board and piece recognition.
 - A chess engine that plays at a chosen strength: Stockfish for analysis and ground truth, Maia for human-like play at a target rating.
 - Habit detection during play. Adapting to the player (teaching) is the first stretch goal: when the player model is uncertain, fall back to solid, strength-limited play.
+- Later in Mark-I (Phase 3): point clouds from an RGB-D camera for placement checks, hand detection, recovery and collision-aware planning.
 
 ### Later phases
 
@@ -105,7 +106,7 @@ Targets marked *(proposed)* are placeholders to confirm or change after measurem
 |---|---|
 | SO-ARM101 leader and follower arms | In hand |
 | Waveshare Bus Servo Adapter (A) | In hand, one per arm |
-| Camera (overhead, rigidly mounted) | TBD |
+| Camera (overhead, rigidly mounted) | TBD; an RGB-D model (e.g. RealSense D405) keeps the Phase 3 point-cloud option open |
 | Lighting (diffuse, constant) | TBD |
 | Chessboard and pieces (weighted, uniform) | TBD |
 | Laptop or Jetson Orin for training and inference | TBD |

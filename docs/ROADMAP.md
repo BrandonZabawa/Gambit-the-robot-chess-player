@@ -28,6 +28,7 @@ this file together.
 | A6 | Learned manipulation (ACT, later Diffusion Policy) | Stretch |
 | A9 | ROS 2 architecture | First version comes with M7/M8 if they are built as ROS nodes |
 | A7, A5, MoveIt 2, Kalman board tracking, SmolVLA, S6 (Orin int8) | Later Recruiter core | After the MVP |
+| Point clouds (RGB-D) | Depth for placement checks, hand detection, recovery, MoveIt 2 obstacles | Phase 3 addition (not one of the 19) |
 
 Only items whose output is a keyword in target postings and that yield one measured number go into
 the Recruiter core (master doc rule).
@@ -64,6 +65,10 @@ passes its acceptance test and its number is recorded in the README.
 | 18 | A1 + A4 + A10 | Teaching layer v1 | Habit recurrence drop | [ ] Stretch (minimal version first) |
 | **Phase 4: edge** | | | | |
 | 19 | S6 + int8 | Jetson Orin deployment with quantization | Milliseconds per frame, accuracy drop | [ ] Not started |
+
+**Addition (not one of the 19): point clouds from an RGB-D camera.** Builds on M7, the belief grid and
+MoveIt 2. Number to capture: placement error and board accuracy with a hand in view, with vs without
+depth. Rough effort: 30-50 hours, alongside items 16-17.
 
 Rough remaining effort after the Mark-I MVP (items 1-11): items 12-19 take about 160-315 hours.
 Section 3 gives the order to do them in if time runs short (13, 16, then 19 or 14).
@@ -159,6 +164,7 @@ and the loop recovers from misplacements (M2-M10 plus hand-eye).
 2. MoveIt 2 collision-aware planning
 3. Jetson Orin int8 deployment (edge roles) or SmolVLA fine-tune (robot learning roles)
 4. A5 domain randomization, Kalman-filtered board pose, Diffusion Policy
+5. Point clouds (RGB-D), together with the belief grid and MoveIt 2
 
 ---
 
@@ -176,15 +182,22 @@ and the loop recovers from misplacements (M2-M10 plus hand-eye).
 - **Engines:** Stockfish is the ground truth (evaluation, centipawn loss, blunder labels); Maia
   (on lc0, or a newer Maia release) plays human-like moves at a target rating and predicts the
   player's moves. Open question: target ~1700 (M6 / S2-lite) or 1900+ (Recruiter core).
-- **Point clouds are out of scope for Gambit.** The SO-ARM101 has no depth sensing; point-cloud
-  work goes into a separate project (or Storm's rover).
+- **Point clouds are a Phase 3 addition, not part of the MVP.** RGB alone covers board recognition
+  and move detection, and the SO-ARM101 has no depth sensor, so this needs an RGB-D camera (a
+  close-range model such as an Intel RealSense D405 suits a board about 40 cm away). Uses in Gambit:
+  measuring each piece's real center and height for placement and grasp checks (M7, placement error
+  budget), detecting a hand as anything above the board plane (M5, belief grid), spotting knocked-over
+  or off-square pieces (M8 recovery), and giving MoveIt 2 obstacles (octomap). Tools: Open3D or PCL,
+  RANSAC plane fitting, depth-to-color registration. A wrist-mounted depth camera fits the full
+  design's active-perception item.
 - **Known geometry issue:** with the current `gambit_bringup/config/board.yaml` (board center
   0.215 m, hover 0.07 m), squares c1-f1 are out of reach within the wrist limit. Lower the hover
   height for rank 1 or move the board slightly farther from the arm before M7.
 
 ## 5. Before winter break
 
-Order and prepare the hardware so the 90 hours go into building: overhead camera and rigid
+Order and prepare the hardware so the 90 hours go into building: overhead camera (consider an
+RGB-D model to keep the point-cloud option open) and rigid
 mount, diffuse light, board and weighted pieces, printed ChArUco board and the four ArUco markers
 (`gambit_bringup/models/aruco_markers/`), and confirm Stockfish and Maia install.
 
