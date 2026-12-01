@@ -1,7 +1,9 @@
 # M5 TODO: move detection
 
+> **Skeleton note (Dec 2):** the function bodies on `main` were removed so you can write them yourself; the tests in `gambit_vision/tests/` are the acceptance checks (`python -m pytest -q gambit_vision/tests`). Items marked [x] below describe what the finished version does, as a spec. A finished reference is on `claude/class-reference-solution`.
+
 Numbering follows the master deliverables doc (see `docs/ROADMAP.md` at the repo root).
-Status: **implemented and tested on synthetic games (PR #2).** Acceptance test (master doc):
+Status: **skeleton** (bodies to write; tests are the acceptance checks). Acceptance test (master doc):
 moves identified correctly on 100 recorded moves, with castling, en passant and promotion included.
 
 In Gazebo there is no hand, so the move-inference part is what gets exercised; the
@@ -10,7 +12,7 @@ stable-frame / hand detection only matters on the real board.
 Code: `src/gambit_vision/move_detection.py`. Tests: `tests/test_move_detection.py`
 (all synthetic, no camera needed).
 
-## Done
+## Spec (what the finished version does)
 - [x] `infer_move(prev_board, probs)`: scores every legal move (plus "no move") by the
       log-likelihood of the resulting placement under the (64, 13) probabilities. Castling,
       en passant and promotion come for free from python-chess.

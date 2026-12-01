@@ -1,11 +1,12 @@
 # M4 TODO: board state recognition
 
+> **Skeleton note (Dec 2):** the function bodies on `main` were removed so you can write them yourself; the tests in `gambit_vision/tests/` are the acceptance checks (`python -m pytest -q gambit_vision/tests`). Items marked [x] below describe what the finished version does, as a spec. A finished reference is on `claude/class-reference-solution`.
+
 Numbering follows the master deliverables doc (see `docs/ROADMAP.md` at the repo root).
 M4 = capture and auto-labeling, a classical baseline, ResNet-18 on 13 classes, board assembly
 with a legality check, and evaluation including the chesscog comparison.
 
-Status: **classifiers, assembly and evaluation are implemented and tested on synthetic data
-(PRs #1 and #2). Capture is not written**, so nothing has run on real or simulated images yet.
+Status: **skeleton.** Signatures, docstrings and tests are in place; every function body is yours to write.
 
 ## Acceptance test (from the master doc)
 Labeled crops for at least 50 positions, split by capture session; per-square accuracy,
@@ -27,7 +28,7 @@ Sim first: there is no physical board yet, so the first sessions come from Gazeb
 - [ ] Target: 5+ sessions (e.g. 3 train, 1 val, 1 test), at least 50 positions in the test set.
 - [ ] Later, real board: same tool with real frames, sessions named `s01_*`, ...
 
-## Part B: classifiers (implemented)
+## Part B: classifiers (spec; to write)
 - [x] Manifest loading, session splits, label columns (`y`, `y_occ`, `y_color3`), `SquareCropDataset`.
 - [x] `dataset.py:build_transforms`: ColorJitter (+ small hue), RandomAffine, horizontal flip,
       occasional Gaussian blur. No vertical flip: the crop is not symmetric up/down.
@@ -55,7 +56,7 @@ Remaining:
 - [ ] Experiments: `sim_only` now; `real_only` and `mixed` once real sessions exist
       (same held-out test sessions for every run).
 
-## Part C: board assembly and evaluation (implemented)
+## Part C: board assembly and evaluation (spec; to write)
 - [x] `board_assembly.check_legality`: king counts, piece caps (promotion-aware), no back-rank
       pawns, kings not adjacent, check rule (with unknown or known turn).
 - [x] `board_assembly.repair` / `assemble(..., repair=True)`: constrained fix of illegal boards

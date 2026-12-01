@@ -1,5 +1,7 @@
 # M3 TODO: camera and board calibration
 
+> **Skeleton note (Dec 2):** the function bodies on `main` were removed so you can write them yourself; the tests in `gambit_vision/tests/` are the acceptance checks (`python -m pytest -q gambit_vision/tests`). A finished reference is on `claude/class-reference-solution`.
+
 Numbering follows the master deliverables doc (see `docs/ROADMAP.md` at the repo root).
 Status: **not started.** `src/gambit_vision/calibration.py` and `homography.py` are empty.
 

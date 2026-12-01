@@ -1,6 +1,6 @@
 # Gambit: The Robot Chess Teacher
 
-> **Status:** Mark-I in active development. Vision board-state recognition (M4) and move detection (M5) are implemented and tested on synthetic data; calibration (M3), capture, the engine, the game loop and the real arm are next. Not yet a finished chess player.
+> **Status:** Mark-I in active development. The vision package is a skeleton: signatures, docstrings, data contracts and tests, with the function bodies left to write (the tests are the acceptance checks). A finished reference for the class pieces lives on branch `claude/class-reference-solution`, used only to check work afterwards. Not yet a finished chess player.
 >
 > **Plan:** deliverable IDs, status, timeline and decisions live in [docs/ROADMAP.md](docs/ROADMAP.md). Gazebo setup: [docs/gazebo.md](docs/gazebo.md).
 
@@ -188,6 +188,7 @@ Until the Wiki exists, this README describes the project and `docs/ROADMAP.md` h
 | 2026-11-13 | Master deliverables doc becomes the single source of truth (M1-M10, A1-A10, Recruiter core). |
 | 2026-11-18 | Gazebo world, board, pieces, camera and arm controllers tested headless (`docs/gazebo.md`). |
 | 2026-11-26 | Vision package set up; M4 classifiers, board assembly and evaluation, and M5 move detection implemented with tests (PRs #1, #2). |
+| 2026-12-02 | AI-written vision implementations removed from `main` (tests and contracts kept); class reference solution moved to `claude/class-reference-solution`. Two weeks of fundamentals and architecture breakdown before rebuilding. |
 | 2026-12-01 | Roadmap updated: class report only, MVP by mid-January, Recruiter core by ~July 2027, hard cap Sep 2027 (`docs/ROADMAP.md`). Repo cleaned up. |
 
 ---
@@ -259,7 +260,7 @@ Full version with dates, scenarios and cut rules: [docs/ROADMAP.md](docs/ROADMAP
 
 | Folder | What it is | Status |
 |---|---|---|
-| `gambit_vision/` | Python package: calibration, capture, baseline, ResNet-18, board assembly, evaluation, chesscog comparison, move detection | M4/M5 implemented and tested; M3 and capture empty |
+| `gambit_vision/` | Python package: calibration, capture, baseline, ResNet-18, board assembly, evaluation, chesscog comparison, move detection | Skeleton + tests; reference on `claude/class-reference-solution` |
 | `gambit_bringup/` | Gazebo world, models (board, pieces, camera, ArUco markers), configs (`board.yaml` is the source of truth for geometry) | World tested; some configs still empty |
 | `gambit_description/` | SO-ARM101 URDF and meshes | Done |
 | `gambit_arm/`, `gambit_game/`, `gambit_sim/` | Arm control, game loop, simulation tools | Placeholders (empty files) |
@@ -272,7 +273,7 @@ pip install -e "gambit_vision[train,dev]"
 python -m pytest -q gambit_vision/tests
 ```
 
-Branches: `main` holds the working code; `claude/gambit-full-design-notebooks` is a notebook practice branch with the whole design as skeletons (do not merge into `main`).
+Branches: `main` holds your own code (vision is a skeleton with tests); `claude/class-reference-solution` holds a finished reference for the class pieces (check against it, don't copy it); `claude/gambit-full-design-notebooks` is a notebook practice branch with the whole design as skeletons (do not merge into `main`).
 
 ## License
 

@@ -30,11 +30,7 @@ Then re-run. See https://github.com/georg-wolflein/chesscog for details."""
 
 def _load_recognizer():
     """Import chesscog lazily and build its ChessRecognizer (loads models from models://)."""
-    try:
-        from chesscog.recognition.recognition import ChessRecognizer
-    except ImportError as e:
-        raise ImportError(CHESSCOG_INSTALL_HELP) from e
-    return ChessRecognizer()
+    raise NotImplementedError("TODO: implement _load_recognizer")
 
 
 def _predict_with_corners(recognizer, img: np.ndarray, corners: np.ndarray, turn: chess.Color) -> chess.Board:
@@ -47,17 +43,7 @@ def _predict_with_corners(recognizer, img: np.ndarray, corners: np.ndarray, turn
     corners: (4, 2) pixel coordinates in the RAW image, ordered top-left, top-right,
     bottom-right, bottom-left (chesscog's sort_corner_points order).
     """
-    from chesscog.corner_detection import resize_image
-
-    img, scale = resize_image(recognizer._corner_detection_cfg, img)
-    corners = np.asarray(corners, dtype=float) * scale
-    occupancy = recognizer._classify_occupancy(img, turn, corners)
-    pieces = recognizer._classify_pieces(img, turn, corners, occupancy)
-    board = chess.Board(None)
-    for square, piece in zip(recognizer._squares, pieces):
-        if piece:
-            board.set_piece_at(square, piece)
-    return board
+    raise NotImplementedError("TODO: implement _predict_with_corners")
 
 
 def run_chesscog(
@@ -87,26 +73,7 @@ def run_chesscog(
     Failures (no board found, any exception) give "" for that image instead of a crash.
     Raises ImportError with install instructions if chesscog is missing.
     """
-    import cv2
-
-    if recognizer is None:
-        recognizer = _load_recognizer()
-    fens: list[str] = []
-    for path in image_paths:
-        try:
-            bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
-            if bgr is None:
-                raise FileNotFoundError(path)
-            img = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
-            if corner_hint is None:
-                board, _corners = recognizer.predict(img, turn)
-            else:
-                board = _predict_with_corners(recognizer, img, corner_hint, turn)
-            fens.append(board.board_fen())
-        except Exception as e:  # noqa: BLE001 - chesscog raises its own exception types
-            print(f"[chesscog] failed on {path}: {type(e).__name__}: {e}")
-            fens.append("")
-    return fens
+    raise NotImplementedError("TODO: implement run_chesscog")
 
 
 def run_chesscog_to_csv(
@@ -122,27 +89,7 @@ def run_chesscog_to_csv(
     turn may be chess.WHITE/BLACK or "white"/"black". Output columns: session_id,
     frame_id, fen_chesscog. Returns the DataFrame.
     """
-    import glob
-
-    import pandas as pd
-
-    if isinstance(turn, str):
-        if turn.lower() not in ("white", "black"):
-            raise ValueError(f"turn must be 'white' or 'black', got {turn!r}")
-        turn = turn.lower() == "white"
-    paths = sorted(Path(p) for p in glob.glob(str(frames_glob)))
-    if not paths:
-        raise FileNotFoundError(f"no images match {frames_glob}")
-    fens = run_chesscog(paths, corner_hint=corner_hint, turn=turn)
-    df = pd.DataFrame({
-        "session_id": [p.parent.parent.name for p in paths],
-        "frame_id": [p.stem for p in paths],
-        "fen_chesscog": fens,
-    })
-    out_csv = Path(out_csv)
-    out_csv.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(out_csv, index=False)
-    return df
+    raise NotImplementedError("TODO: implement run_chesscog_to_csv")
 
 
 def compare(ours_csv: str | Path, chesscog_csv: str | Path, out_csv: str | Path,
@@ -156,40 +103,13 @@ def compare(ours_csv: str | Path, chesscog_csv: str | Path, out_csv: str | Path,
     Output adds: correct_ours, correct_chesscog, squares_wrong_ours, squares_wrong_chesscog.
     Returns the merged DataFrame.
     """
-    import pandas as pd
-
-    ours = pd.read_csv(ours_csv, dtype=str, keep_default_na=False)
-    if ours_column is None:
-        ours_column = "fen_ours" if "fen_ours" in ours.columns else "fen_pred"
-    if ours_column not in ours.columns:
-        raise ValueError(f"{ours_csv} has no column {ours_column!r}")
-    ours = ours.rename(columns={ours_column: "fen_ours"})
-    theirs = pd.read_csv(chesscog_csv, dtype=str, keep_default_na=False)
-    df = ours.merge(theirs, on=["session_id", "frame_id"], how="left").fillna("")
-
-    for who in ("ours", "chesscog"):
-        df[f"correct_{who}"] = [
-            _placement(t) == _placement(p) for t, p in zip(df["fen_true"], df[f"fen_{who}"])]
-        df[f"squares_wrong_{who}"] = [
-            squares_wrong(t, p) for t, p in zip(df["fen_true"], df[f"fen_{who}"])]
-
-    out_csv = Path(out_csv)
-    out_csv.parent.mkdir(parents=True, exist_ok=True)
-    df.to_csv(out_csv, index=False)
-    return df
+    raise NotImplementedError("TODO: implement compare")
 
 
 def squares_wrong(true_fen: str, pred_fen: str) -> int:
     """Number of the 64 squares that differ; 64 if the prediction is missing or invalid."""
-    try:
-        t = chess.Board(None)
-        t.set_board_fen(_placement(true_fen))
-        p = chess.Board(None)
-        p.set_board_fen(_placement(pred_fen))
-    except ValueError:
-        return 64
-    return sum(t.piece_at(sq) != p.piece_at(sq) for sq in chess.SQUARES)
+    raise NotImplementedError("TODO: implement squares_wrong")
 
 
 def _placement(fen: str) -> str:
-    return fen.split()[0] if fen.strip() else ""
+    raise NotImplementedError("TODO: implement _placement")

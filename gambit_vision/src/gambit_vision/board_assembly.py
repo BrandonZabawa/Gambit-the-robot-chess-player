@@ -51,54 +51,7 @@ def _problems(board: chess.Board, turn: chess.Color | None = None) -> list[tuple
     Severity is roughly "how many squares must change to fix it". repair() minimizes the
     summed severity; check_legality() only reports the messages.
     """
-    out: list[tuple[str, int]] = []
-    kings = {}
-    for color, name in COLOR_NAMES.items():
-        n_kings = len(board.pieces(chess.KING, color))
-        if n_kings != 1:
-            out.append((f"{name} has {n_kings} kings (expected 1)", abs(n_kings - 1)))
-        else:
-            kings[color] = board.king(color)
-
-        total = sum(len(board.pieces(pt, color)) for pt in chess.PIECE_TYPES)
-        if total > MAX_PER_COLOR:
-            out.append((f"{name} has {total} pieces (max {MAX_PER_COLOR})", total - MAX_PER_COLOR))
-
-        for pt in chess.PIECE_TYPES:
-            symbol = chess.piece_symbol(pt).upper()
-            n = len(board.pieces(pt, color))
-            if symbol != "K" and n > MAX_PIECES[symbol]:
-                out.append((f"{name} has {n} {symbol} (max {MAX_PIECES[symbol]})", n - MAX_PIECES[symbol]))
-
-        # Promotions: every piece beyond the starting set needs one missing pawn.
-        n_pawns = len(board.pieces(chess.PAWN, color))
-        extra = sum(max(0, len(board.pieces(pt, color)) - n0) for pt, n0 in START_COUNTS.items())
-        missing_pawns = max(0, 8 - n_pawns)
-        if extra > missing_pawns:
-            out.append((f"{name} has {extra} promoted pieces but only {missing_pawns} missing pawns",
-                        extra - missing_pawns))
-
-    back_ranks = chess.BB_RANK_1 | chess.BB_RANK_8
-    for sq in chess.SquareSet(board.pawns & back_ranks):
-        out.append((f"pawn on back rank at {chess.square_name(sq)}", 1))
-
-    # The king-safety checks need exactly one king per side.
-    if len(kings) == 2:
-        wk, bk = kings[chess.WHITE], kings[chess.BLACK]
-        if chess.square_distance(wk, bk) <= 1:
-            out.append((f"kings adjacent ({chess.square_name(wk)}, {chess.square_name(bk)})", 1))
-        in_check = {
-            chess.WHITE: board.is_attacked_by(chess.BLACK, wk),
-            chess.BLACK: board.is_attacked_by(chess.WHITE, bk),
-        }
-        if turn is None:
-            # board_fen has no side to move. "Side not to move is in check" can then only be
-            # proven if BOTH kings are in check (whoever just moved left their king attacked).
-            if in_check[chess.WHITE] and in_check[chess.BLACK]:
-                out.append(("both kings in check", 1))
-        elif in_check[not turn]:
-            out.append((f"{COLOR_NAMES[not turn]} (not to move) is in check", 1))
-    return out
+    raise NotImplementedError("TODO: implement _problems")
 
 
 def check_legality(board: chess.Board, turn: chess.Color | None = None) -> list[str]:
@@ -107,12 +60,11 @@ def check_legality(board: chess.Board, turn: chess.Color | None = None) -> list[
     turn: side to move if known (e.g. from the game record); None = unknown, then only
     turn-independent checks are applied.
     """
-    return [msg for msg, _ in _problems(board, turn)]
+    raise NotImplementedError("TODO: implement check_legality")
 
 
 def _score(labels_idx: np.ndarray, turn: chess.Color | None) -> int:
-    board = labels_to_board([CLASSES[i] for i in labels_idx])
-    return sum(sev for _, sev in _problems(board, turn))
+    raise NotImplementedError("TODO: implement _score")
 
 
 # --------------------------------------------------------------------------- repair
@@ -140,68 +92,7 @@ def repair(
     or None if no legal board was reached. If `issues` is an empty list the board is
     taken as legal and a copy of probs is returned.
     """
-    probs = np.asarray(probs, dtype=float)
-    if probs.shape != (64, NUM_CLASSES):
-        raise ValueError(f"expected probs of shape (64, {NUM_CLASSES}), got {probs.shape}")
-    if issues is not None and not issues:
-        return probs.copy()
-
-    logp = np.log(probs + 1e-12)
-    allowed = np.ones_like(probs, dtype=bool)
-
-    def current() -> np.ndarray:
-        """Best allowed class per square."""
-        return np.where(allowed, probs, -1.0).argmax(axis=1)
-
-    # 1. exactly one king per color
-    taken: set[int] = set()
-    for color in (chess.WHITE, chess.BLACK):
-        k = KING_CLASS[color]
-        labels_idx = current()
-        squares = [sq for sq in range(64) if labels_idx[sq] == k and sq not in taken]
-        if len(squares) == 1:
-            king_sq = squares[0]  # already fine, do not move it
-        else:  # 0 or >1 kings: most king-like square not used by the other king
-            king_sq = max((sq for sq in range(64) if sq not in taken), key=lambda sq: probs[sq, k])
-        allowed[:, k] = False
-        allowed[king_sq, :] = False
-        allowed[king_sq, k] = True  # force the king onto king_sq
-        taken.add(king_sq)
-
-    # 2. no pawns on the back ranks
-    for sq in BACK_RANK_SQUARES:
-        allowed[sq, PAWN_CLASSES] = False
-
-    # 3. greedy fix of whatever is left
-    labels_idx = current()
-    score = _score(labels_idx, turn)
-    for _ in range(max_steps):
-        if score == 0:
-            break
-        best = None  # (cost, square, new_class, new_score)
-        for sq in range(64):
-            options = np.flatnonzero(allowed[sq])
-            options = options[options != labels_idx[sq]]
-            if options.size == 0:
-                continue  # forced square (a king) or nothing left to try
-            nxt = options[np.argmax(probs[sq, options])]
-            cost = logp[sq, labels_idx[sq]] - logp[sq, nxt]
-            trial = labels_idx.copy()
-            trial[sq] = nxt
-            new_score = _score(trial, turn)
-            if new_score < score and (best is None or cost < best[0]):
-                best = (cost, sq, nxt, new_score)
-        if best is None:
-            return None  # no single switch helps -> give up
-        _, sq, _, score = best
-        allowed[sq, labels_idx[sq]] = False  # square falls to its next-best class
-        labels_idx = current()
-    if score != 0:
-        return None
-
-    out = np.where(allowed, probs, 0.0)
-    out[np.arange(64), labels_idx] += 1e-12  # keep argmax well-defined if all mass was masked
-    return out / out.sum(axis=1, keepdims=True)
+    raise NotImplementedError("TODO: implement repair")
 
 
 # --------------------------------------------------------------------------- assemble
@@ -223,51 +114,7 @@ def assemble(
         and `issues` lists the original problems ("fixed: ...") and each change.
     turn: side to move if known; enables the "side not to move is in check" check.
     """
-    probs = np.asarray(probs, dtype=float)
-    if probs.shape != (64, NUM_CLASSES):
-        raise ValueError(f"expected probs of shape (64, {NUM_CLASSES}), got {probs.shape}")
-
-    idx = probs.argmax(axis=1)
-    issues = check_legality(labels_to_board([CLASSES[i] for i in idx]), turn)
-    legal = not issues  # expected_board mismatch below is informative, not illegal
-    repaired, changed = False, []
-
-    if repair and not legal:
-        fixed = _repair(probs, issues, turn=turn)
-        if fixed is None:
-            issues.append("repair failed: no legal board found within the step limit")
-        else:
-            new_idx = fixed.argmax(axis=1)
-            moved = [sq for sq in range(64) if new_idx[sq] != idx[sq]]
-            changed = [SQUARE_NAMES[sq] for sq in moved]
-            issues = [f"fixed: {s}" for s in issues] + [
-                f"repaired {SQUARE_NAMES[sq]}: {CLASSES[idx[sq]]} -> {CLASSES[new_idx[sq]]} "
-                f"(p {probs[sq, idx[sq]]:.2f} -> {probs[sq, new_idx[sq]]:.2f})" for sq in moved]
-            idx, legal, repaired = new_idx, True, True
-
-    labels = [CLASSES[i] for i in idx]
-    board = labels_to_board(labels)
-    # Confidence = original probability of the label we output. Equals the max-prob, except
-    # on repaired squares, where it is (honestly) lower and usually gets flagged.
-    conf = probs[np.arange(64), idx]
-    low = [SQUARE_NAMES[sq] for sq in range(64) if conf[sq] < threshold]
-
-    if expected_board is not None:
-        diff = [SQUARE_NAMES[sq] for sq in range(64)
-                if board.piece_at(sq) != expected_board.piece_at(sq)]
-        if diff:
-            issues.append(f"differs from expected board at {', '.join(diff)}")
-
-    return BoardPrediction(
-        fen=board.board_fen(),
-        labels=labels,
-        confidence=conf.tolist(),
-        low_confidence=low,
-        legal=legal,
-        issues=issues,
-        repaired=repaired,
-        changed_squares=changed,
-    )
+    raise NotImplementedError("TODO: implement assemble")
 
 
 _repair = repair  # inside assemble() the `repair` flag shadows the function name

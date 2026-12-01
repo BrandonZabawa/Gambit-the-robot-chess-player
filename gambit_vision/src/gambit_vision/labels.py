@@ -26,30 +26,18 @@ SQUARE_NAMES: tuple[str, ...] = tuple(chess.SQUARE_NAMES)  # index -> "a1".."h8"
 
 
 def label_to_occupancy(label: str) -> int:
-    return 0 if label == "empty" else 1
+    raise NotImplementedError("TODO: implement label_to_occupancy")
 
 
 def label_to_color3(label: str) -> int:
-    if label == "empty":
-        return 0
-    return 1 if label.isupper() else 2
+    raise NotImplementedError("TODO: implement label_to_color3")
 
 
 def board_to_labels(board: chess.Board) -> list[str]:
     """64 labels in square-index order for a python-chess board."""
-    out = []
-    for sq in chess.SQUARES:
-        piece = board.piece_at(sq)
-        out.append("empty" if piece is None else piece.symbol())
-    return out
+    raise NotImplementedError("TODO: implement board_to_labels")
 
 
 def labels_to_board(labels: list[str]) -> chess.Board:
     """Inverse of board_to_labels. Piece placement only; turn/castling/ep left default."""
-    if len(labels) != 64:
-        raise ValueError(f"expected 64 labels, got {len(labels)}")
-    board = chess.Board(None)
-    for sq, lab in enumerate(labels):
-        if lab != "empty":
-            board.set_piece_at(sq, chess.Piece.from_symbol(lab))
-    return board
+    raise NotImplementedError("TODO: implement labels_to_board")

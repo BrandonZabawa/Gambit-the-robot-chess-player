@@ -16,8 +16,8 @@ this file together.
 | M1 | Repository, README, docs, demo video | In progress (this cleanup) |
 | M2 | Arm bring-up and calibration (sim first, then real arm) | Gazebo world, URDF and controllers work (`docs/gazebo.md`); real arm not started |
 | **M3** | **Camera and board calibration** (class) | **Not started** (`gambit_vision/docs/M3_calibration_TODO.md`) |
-| **M4** | **Board state recognition** (class) | **Classifiers, assembly, evaluation implemented; capture not written** (`gambit_vision/docs/M4_board_state_TODO.md`) |
-| **M5** | **Move detection** (class) | **Implemented, tested on synthetic games** (`gambit_vision/docs/M5_move_detection_TODO.md`) |
+| **M4** | **Board state recognition** (class) | **Skeleton + tests on `main`; reference on `claude/class-reference-solution`** (`gambit_vision/docs/M4_board_state_TODO.md`) |
+| **M5** | **Move detection** (class) | **Skeleton + tests on `main`; reference on `claude/class-reference-solution`** (`gambit_vision/docs/M5_move_detection_TODO.md`) |
 | M6 | Engine integration: Stockfish + Maia over UCI | Not started |
 | M7 | Piece pick-and-place | Not started |
 | M8 | Game loop and recovery (teleport in sim, then real arm) | Not started |
@@ -43,9 +43,9 @@ passes its acceptance test and its number is recorded in the README.
 | # | ID | Deliverable | Number to capture | Status |
 |---|---|---|---|---|
 | **Phase 1: class** | | | | |
-| 1 | M3 | Camera and board calibration | Reprojection error (px) | [ ] Not started |
-| 2 | M4 + legality filter | Board state recognition | Per-square and full-board accuracy vs chesscog | [ ] Code done; capture + runs left |
-| 3 | M5 | Move detection | Move accuracy on 100 moves | [ ] Code done; runs on replayed games left |
+| 1 | M3 | Camera and board calibration | Reprojection error (px) | [ ] To write (reference on branch) |
+| 2 | M4 + legality filter | Board state recognition | Per-square and full-board accuracy vs chesscog | [ ] Skeleton + tests; to write |
+| 3 | M5 | Move detection | Move accuracy on 100 moves | [ ] Skeleton + tests; to write |
 | **Phase 2: winter break / spring** | | | | |
 | 4 | M1 | Repository, README, demo video | Demo video link | [ ] Docs done; demo video left |
 | 5 | M2 | Arm bring-up in simulation (then real arm) | Joint tracking error | [ ] Gazebo arm works; measurement + real arm left |
@@ -219,6 +219,7 @@ This copy lives on the notebook practice branch; the authoritative copy is on `m
 
 | Branch | What it is |
 |---|---|
-| `main` | Working Python code: M4/M5 vision implemented with tests, Gazebo world, docs |
+| `main` | Your code. Vision is a skeleton: signatures, docstrings, contracts and 82 tests as acceptance checks; Gazebo world, docs |
+| `claude/class-reference-solution` | Finished reference for the class pieces (M3, M4, M5) on simulated sessions, with results. Check your work against it after trying; not for submission. Do not merge into `main` |
 | `claude/optimistic-davinci-nl1jed` | Working branch that merges into `main` |
 | `claude/gambit-full-design-notebooks` | Practice branch: the whole design as notebook skeletons (signatures, design notes, test plans; no implementations). Fully implemented reference versions are in its history at commit `d2c4463`. Do not merge into `main` |
