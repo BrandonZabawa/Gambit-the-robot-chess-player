@@ -126,6 +126,7 @@ Notes:
 | Language | Python first for everything; one C++ component (the `ros2_control` hardware interface) when real-time ROS control of the real arm needs it |
 | Arm control and teleoperation | LeRobot for bring-up, then ROS 2 nodes driving the servos through `ros2_control` |
 | Simulation | Gazebo + ROS 2 (world, board, pieces, camera, arm controllers; see `docs/gazebo.md`) |
+| Debugging and visualization | rosbag2 recordings viewed in Foxglove (images, 3D/TF, plots), shared with the Storm team's tooling |
 | Vision | OpenCV (ChArUco calibration, ArUco, homography) and PyTorch (ResNet-18, 13 square classes), python-chess legality checks (`gambit_vision/`) |
 | Chess engine | Stockfish (analysis, centipawn loss) and Maia (human-like play) over UCI via python-chess. Check both licenses |
 | Training | Google Colab GPU now; imitation learning (ACT) with LeRobot later; Jetson Orin for edge inference |
