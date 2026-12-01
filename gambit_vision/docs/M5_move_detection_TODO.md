@@ -1,4 +1,11 @@
-# M5 (optional): move detection — remaining work
+# M5 TODO: move detection
+
+Numbering follows the master deliverables doc (see `docs/ROADMAP.md` at the repo root).
+Status: **implemented and tested on synthetic games (PR #2).** Acceptance test (master doc):
+moves identified correctly on 100 recorded moves, with castling, en passant and promotion included.
+
+In Gazebo there is no hand, so the move-inference part is what gets exercised; the
+stable-frame / hand detection only matters on the real board.
 
 Code: `src/gambit_vision/move_detection.py`. Tests: `tests/test_move_detection.py`
 (all synthetic, no camera needed).
@@ -35,15 +42,16 @@ Code: `src/gambit_vision/move_detection.py`. Tests: `tests/test_move_detection.p
       15-ply test game (castling x2, en passant, promotion) the tracker reaches move
       accuracy 1.0 up to noise 0.3, including a missed stable frame.
 
-## To do (needs the student's hardware / data)
-- [ ] **Record games.** For each game: a video (or frame sequence) from the fixed
-      overhead camera plus its PGN. Suggested layout:
+## To do
+- [ ] **Record games.** In sim: replay PGNs with the M4 capture tool and keep the frames.
+      Real board later: a video (or frame sequence) from the fixed overhead camera plus its PGN. Suggested layout:
       `data/games/<game_id>/{game.pgn, video.mp4 | frames/*.png}`. Include at least one
       castle, one en passant and one promotion across the set (set up positions if needed).
       If frames come from capture sessions, pass the manifest's `move_idx` per frame as
       `frame_plies` to `evaluate_on_game` (exact ground truth alignment).
 - [ ] **Frame -> probabilities** — build the `board_proba` callable: warp with
-      `homography.py`, crop with M2's crop function, run an M3 model's `predict_proba`.
+      `homography.py` (M3; in sim the corners come from the camera pose), crop with
+      `dataset.crops_from_image`, run the M4 classifier's `predict_proba`.
       Check that the warped image really has a8 top-left (else `white_at_bottom=False`).
 - [ ] **Tune on real footage** — `StableFrameDetector(diff_threshold, settle_frames,
       downsample, blur_sigma, max_changed_fraction, skin_check)`: plot `det.last_diff`

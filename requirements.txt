@@ -1,0 +1,5 @@
+# Gambit Python dependencies. The vision package declares its own; install it with
+#   pip install -e "gambit_vision[train,dev]"
+# Extra tools used by the plan (install when you reach them):
+#   Stockfish binary (apt install stockfish), lc0 + Maia weights, LeRobot, ROS 2 + Gazebo.
+-e gambit_vision[dev]

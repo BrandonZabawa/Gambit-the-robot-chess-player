@@ -18,7 +18,7 @@ NUM_CLASSES = len(CLASSES)  # 13
 CLASS_TO_INDEX: dict[str, int] = {c: i for i, c in enumerate(CLASSES)}
 EMPTY = 0
 
-# Baseline (M3) predicts coarser targets derived from the 13 classes.
+# Baseline (M4) predicts coarser targets derived from the 13 classes.
 OCCUPANCY = ("empty", "occupied")
 COLOR3 = ("empty", "white", "black")
 

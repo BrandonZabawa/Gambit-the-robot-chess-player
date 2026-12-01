@@ -272,7 +272,7 @@ def evaluate_model(cfg, classifier) -> dict:
 
 # --------------------------------------------------------------------------- baseline
 def evaluate_baseline(cfg, baseline_classifier) -> dict:
-    """Evaluate the M3 baseline (occupancy + color3 only) on the test sessions.
+    """Evaluate the M4 baseline (occupancy + color3 only) on the test sessions.
 
     baseline_classifier: a baseline.BaselineClassifier (anything with
         predict(crops, target=...) -> int labels and a `targets` tuple).

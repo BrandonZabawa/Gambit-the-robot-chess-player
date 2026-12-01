@@ -1,4 +1,4 @@
-"""M3: ResNet-18 transfer learning on square crops, 13 classes (labels.CLASSES order).
+"""M4: ResNet-18 transfer learning on square crops, 13 classes (labels.CLASSES order).
 
 torch / torchvision are imported inside functions so the package imports without them
 (install with `pip install -e .[train]`, or use Colab).

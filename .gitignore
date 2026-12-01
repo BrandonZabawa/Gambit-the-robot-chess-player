@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Data, models, results (large; keep out of git)
+data/*
+!data/.gitkeep
+models/*
+!models/.gitkeep
+results/
+*.pt
+*.pth
+*.onnx
+*.pkl
+calibration/*
+!calibration/.gitkeep
+
+# C++ / ROS builds
+build/
+install/
+log/

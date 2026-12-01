@@ -538,7 +538,7 @@ class MoveTracker:
     """Detector + classifier + infer_move over a frame stream, maintaining the game board.
 
     `board_proba` maps a warped top-down frame to (64, 13) probabilities; build it from
-    capture.py's crop function + an M3 model's predict_proba.
+    capture.py's crop function + an M4 model's predict_proba.
 
     On every stable frame:
       - best candidate is "no move" (hand passed over, a piece was adjusted) -> recorded in
@@ -708,7 +708,7 @@ def evaluate_on_game(pgn_path: str | Path | chess.pgn.Game,
     """
     if board_proba is None:
         raise ValueError("evaluate_on_game needs board_proba (frame -> (64, 13) probs): "
-                         "warp + crop the frame and run an M3 model's predict_proba")
+                         "warp + crop the frame and run an M4 model's predict_proba")
     game = _load_game(pgn_path)
     start = game.board()
     true_moves = list(game.mainline_moves())

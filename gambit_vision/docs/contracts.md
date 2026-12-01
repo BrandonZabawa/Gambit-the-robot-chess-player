@@ -7,7 +7,7 @@ this file and every reader in the same commit. Paths are relative to `gambit_vis
 Defined in `src/gambit_vision/labels.py`. 13 classes in the fixed order
 `empty, P, N, B, R, Q, K, p, n, b, r, q, k`. Squares use python-chess indexing (a1 = 0 ... h8 = 63).
 
-## Square crops (written by M2 capture.py, read by M3 dataset.py)
+## Square crops (written by capture.py, read by dataset.py; both M4)
 
 ```
 data/crops/<session_id>/
@@ -34,10 +34,10 @@ Splits are always by `session_id`, never by frame.
 
 Crop geometry: a square plus a margin above it (pieces are tall and lean in perspective).
 Default: crop is the square widened by 50% on each side and extended 100% upward in the
-warped image, resized to 100 x 200 (w x h). M2 owns these numbers; record them in
+warped image, resized to 100 x 200 (w x h). M4 owns these numbers; record them in
 `configs/camera.yaml` under `crop:`.
 
-## Model output (M3 -> M4)
+## Model output (classifier -> board assembly, both M4)
 Any square classifier exposes
 
 ```python
