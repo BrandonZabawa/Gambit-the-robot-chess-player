@@ -1,0 +1,37 @@
+# Config for scripts/run_class_pipeline.py (reference solution, simulated sessions).
+# Same keys as train.yaml; sessions are written by the pipeline's sim capture step.
+data:
+  crops_root: data/crops_reference
+  train_sessions: [sim_s1, sim_s2, sim_s3]
+  val_sessions: [sim_s4]
+  test_sessions: [sim_s5]
+  external:
+    chessred_root: data/external/chessred
+    synthetic_root: data/external/chesscog_synth
+
+baseline:
+  features: [hsv_hist, edge_density, lbp]
+  classifier: random_forest        # fast on CPU; svm also works but is slower
+  targets: [occupancy, color3]
+
+cnn:
+  arch: resnet18
+  pretrained: false                # ImageNet weights are blocked in the build sandbox; set true on Colab
+  num_classes: 13
+  input_size: [200, 100]
+  epochs: 8                        # CPU run; on a Colab GPU with pretrained weights 5-10 is plenty
+  batch_size: 64
+  lr: 0.001
+  freeze_backbone_epochs: 0        # 1-2 when pretrained: true
+  augment: {color_jitter: 0.3, rotation_deg: 5, translate: 0.05}
+  pretrain_on: null
+  out_dir: models/reference
+  num_workers: 2
+  backbone_lr_mult: 1.0            # random init: train the backbone at full lr (0.1 when pretrained)
+
+assembly:
+  low_confidence_threshold: 0.6
+
+eval:
+  run_name: class_reference
+  results_dir: results
