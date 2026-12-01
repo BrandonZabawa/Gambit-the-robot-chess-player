@@ -1,0 +1,176 @@
+# Gambit roadmap and game plan
+
+Last updated: 2026-12-01.
+
+The **master deliverables doc** ("Gambit: Master Deliverables and Timeline", the single source of
+truth since Nov 13, 2026) decides scope and IDs. This file is the repo copy of the current plan:
+what is done, what comes next, and the dates. When a decision changes, update the master doc and
+this file together.
+
+---
+
+## 1. Deliverable IDs (master doc numbering)
+
+| ID | Deliverable | Status in this repo |
+|---|---|---|
+| M1 | Repository, README, docs, demo video | In progress (this cleanup) |
+| M2 | Arm bring-up and calibration (sim first, then real arm) | Gazebo world, URDF and controllers work (`docs/gazebo.md`); real arm not started |
+| **M3** | **Camera and board calibration** (class) | **Not started** (`gambit_vision/docs/M3_calibration_TODO.md`) |
+| **M4** | **Board state recognition** (class) | **Classifiers, assembly, evaluation implemented; capture not written** (`gambit_vision/docs/M4_board_state_TODO.md`) |
+| **M5** | **Move detection** (class) | **Implemented, tested on synthetic games** (`gambit_vision/docs/M5_move_detection_TODO.md`) |
+| M6 | Engine integration: Stockfish + Maia over UCI | Not started |
+| M7 | Piece pick-and-place | Not started |
+| M8 | Game loop and recovery (teleport in sim, then real arm) | Not started |
+| M9 | Safety basics (limits, heartbeat, e-stop) | Not started |
+| M10 | Per-move data capture + per-stage timing log | Not started |
+| Hand-eye | Camera-to-arm calibration | Not started |
+| A1 + A4 + A10 | Player model, teaching policy, teaching evaluation | Stretch (minimal version) |
+| A6 | Learned manipulation (ACT, later Diffusion Policy) | Stretch |
+| A9 | ROS 2 architecture | First version comes with M7/M8 if they are built as ROS nodes |
+| A7, A5, MoveIt 2, Kalman board tracking, SmolVLA, S6 (Orin int8) | Later Recruiter core | After the MVP |
+
+Only items whose output is a keyword in target postings and that yield one measured number go into
+the Recruiter core (master doc rule).
+
+---
+
+## 1b. Recruiter core checklist (what is left)
+
+The 19 job-facing deliverables from the master doc, in build order. An item is done when it
+passes its acceptance test and its number is recorded in the README.
+
+| # | ID | Deliverable | Number to capture | Status |
+|---|---|---|---|---|
+| **Phase 1: class** | | | | |
+| 1 | M3 | Camera and board calibration | Reprojection error (px) | [ ] Not started |
+| 2 | M4 + legality filter | Board state recognition | Per-square and full-board accuracy vs chesscog | [ ] Code done; capture + runs left |
+| 3 | M5 | Move detection | Move accuracy on 100 moves | [ ] Code done; runs on replayed games left |
+| **Phase 2: winter break / spring** | | | | |
+| 4 | M1 | Repository, README, demo video | Demo video link | [ ] Docs done; demo video left |
+| 5 | M2 | Arm bring-up in simulation (then real arm) | Joint tracking error | [ ] Gazebo arm works; measurement + real arm left |
+| 6 | Hand-eye | Camera-to-robot calibration | Placement error (mm) | [ ] Not started |
+| 7 | M7 | Piece pick-and-place | Grasp success rate | [ ] Not started |
+| 8 | M6 + M8 | Engine integration (Stockfish + Maia) and game loop with recovery | Interventions per game | [ ] Not started |
+| 9 | M9 | Safety basics | Faults caught in tests | [ ] Not started |
+| 10 | M10 + timing log | Per-move data capture and per-stage timing | Milliseconds per stage | [ ] Not started |
+| 11 | A9 | ROS 2 architecture | Node graph figure | [ ] Comes with M7/M8 as ROS nodes |
+| **Phase 3: spring / summer 2027** | | | | |
+| 12 | A6 | Learned manipulation (ACT, then Diffusion Policy) | Success vs number of demonstrations | [ ] Stretch |
+| 13 | A7 + dataset | One-command benchmark + public LeRobot dataset | Benchmark table | [ ] Not started |
+| 14 | New | SmolVLA fine-tune | Success vs ACT | [ ] Not started |
+| 15 | A5 | Perception robustness (domain randomization) | Real-board accuracy gain | [ ] Not started |
+| 16 | New | MoveIt 2 planning | Collision-free plan rate | [ ] Not started |
+| 17 | New | Kalman-filtered board pose and belief grid | Accuracy with a hand blocking the view | [ ] Not started |
+| 18 | A1 + A4 + A10 | Teaching layer v1 | Habit recurrence drop | [ ] Stretch (minimal version first) |
+| **Phase 4: edge** | | | | |
+| 19 | S6 + int8 | Jetson Orin deployment with quantization | Milliseconds per frame, accuracy drop | [ ] Not started |
+
+Rough remaining effort after the Mark-I MVP (items 1-11): items 12-19 take about 160-315 hours.
+Section 3 gives the order to do them in if time runs short (13, 16, then 19 or 14).
+
+## 2. Class track: CAP5415 (M3, M4, M5)
+
+- **Deliverable:** a written report only. The presentation was dropped (Nov 20).
+- **Simulation is allowed** (approved Nov 7) as long as the work uses computer vision concepts.
+  There is no physical board yet, so the class work runs in Gazebo.
+- **What makes the sim pipeline run:** a sim data generator (M4 capture: teleport pieces per ply,
+  grab a frame, compute corners from the camera pose, crop, write the manifest) and the
+  frame -> (64, 13) probabilities connector for M5. M3 calibration is graded separately; in sim it
+  is a ChArUco board in Gazebo compared against the true intrinsics.
+- **Schedule:** Dec 1-3 project work (7-8 h/day, plus 2 h/day exam prep), Dec 4 buffer for fixes
+  and the report, then exam focus until the Dec 8 final.
+- **Report sections:** problem; dataset (sessions, positions, crops, split by session); method
+  (calibration, classifier, board assembly, move detection); results (per-square and full-board
+  accuracy, confusion matrix, move accuracy); chesscog comparison or why it is future work;
+  contribution; limitations and future work.
+- **Contribution note:** the proposal lists the classifier, training, assembly and evaluation code
+  as written by the student. Parts of M4/M5 were generated with AI assistance; disclose this in
+  the report if the course policy requires it.
+
+---
+
+## 3. Mark-I MVP and the full timeline
+
+**Mark-I MVP:** the real SO-ARM101 plays complete games on a real board. The camera reads the
+position, Stockfish/Maia play at a fixed strength, the arm picks and places, the camera verifies,
+and the loop recovers from misplacements (M2-M10 plus hand-eye).
+
+| Period | Gambit time | Goal |
+|---|---|---|
+| Dec 1-4 | 7-8 h/day | Class track (section 2) |
+| Dec 4-8 | Mostly exam prep | Final on Dec 8 |
+| Winter break (3 weeks) | ~30 h/week (~90 h) | Arm bring-up, hand-eye, pick-and-place, real vision; **MVP close or done by mid-January** |
+| Spring 2027 | One dedicated 8-10 h day/week + spare blocks | Finish MVP; ROS 2 real-time servo nodes; safety, logging, demo video; minimal teaching with Maia |
+| **Checkpoint: early March 2027** | | MVP done -> 5-6 month target on track. Not done -> plan for the 9-month cap and trim later items |
+| Summer 2027 | ~30 h/week | ACT, A7 + public dataset, MoveIt 2, Orin int8 or SmolVLA, Kalman tracking |
+| **Target** | | Full Recruiter core around **July 2027** |
+| **Hard cap** | | **~Sep 9, 2027** (9 months from Dec 9, 2026) |
+
+### Scenarios (3 months from Dec 9)
+| | Worst | Middle | Best |
+|---|---|---|---|
+| Gambit h/week | 4-6 | 8-12 | 20-25 |
+| Done by early March | Arm bring-up, hand-eye, pick-and-place, real vision | Mark-I MVP | MVP + ROS 2 control + both stretches (+ maybe A7) |
+
+### Cut rules
+1. Class deliverables and the report beat everything else until Dec 4.
+2. MVP before any stretch item.
+3. If a week runs short, keep the one dedicated Gambit day; it alone is the middle-case pace.
+4. If a step won't fit in a short block, split it before starting.
+5. End every dedicated day with a one-line note of the next step.
+
+### Stretch picks
+- **Minimal teaching (A1 + A4 + A10):** habit detection with Stockfish analysis, one habit, one
+  targeting rule, a fallback to plain strength-limited play; Maia predicts what the player is
+  likely to fall for.
+- **ACT (A6):** leader-arm demonstrations with LeRobot, ACT vs scripted IK
+  (success vs number of demonstrations).
+
+### Later Recruiter core, in order of value
+1. A7 one-command benchmark + public LeRobot dataset on Hugging Face
+2. MoveIt 2 collision-aware planning
+3. Jetson Orin int8 deployment (edge roles) or SmolVLA fine-tune (robot learning roles)
+4. A5 domain randomization, Kalman-filtered board pose, Diffusion Policy
+
+---
+
+## 4. Technical decisions
+
+- **Python first.** Vision, chess, kinematics, ROS 2 nodes (`rclpy`), robot learning and edge
+  inference all work in Python. Finishing Gambit does not require C++.
+- **C++ only where it pays:** the `ros2_control` hardware interface for the SO-ARM101 (it must be a
+  C++ plugin), which is also the resume C++ piece and transfers to Storm. Until then, a Python arm
+  node can drive the servos directly at chess speeds (~50 Hz).
+- **C firmware depth goes to Project Storm**, not Gambit. Share protocol definitions as plain C
+  headers if both sides ever need them.
+- **Real-time servo control through ROS 2:** controllers via `ros2_control`, joint limits,
+  velocity clamps, heartbeat timeout and an e-stop topic in the loop (M9).
+- **Engines:** Stockfish is the ground truth (evaluation, centipawn loss, blunder labels); Maia
+  (on lc0, or a newer Maia release) plays human-like moves at a target rating and predicts the
+  player's moves. Open question: target ~1700 (M6 / S2-lite) or 1900+ (Recruiter core).
+- **Point clouds are out of scope for Gambit.** The SO-ARM101 has no depth sensing; point-cloud
+  work goes into a separate project (or Storm's rover).
+- **Known geometry issue:** with the current `gambit_bringup/config/board.yaml` (board center
+  0.215 m, hover 0.07 m), squares c1-f1 are out of reach within the wrist limit. Lower the hover
+  height for rank 1 or move the board slightly farther from the arm before M7.
+
+## 5. Before winter break
+
+Order and prepare the hardware so the 90 hours go into building: overhead camera and rigid
+mount, diffuse light, board and weighted pieces, printed ChArUco board and the four ArUco markers
+(`gambit_bringup/models/aruco_markers/`), and confirm Stockfish and Maia install.
+
+## 6. Storm and time split
+
+Storm (the robotics team's autonomous rover, later with an arm) shares most skills with Gambit:
+servo buses, kinematics, ROS 2, `ros2_control`, safety, real-time loops, hand-eye calibration and
+C++. Gambit keeps at least one dedicated day per week; the rest of the week goes to classes,
+Storm, interview prep and learning. Priorities shift with Storm's competition schedule and exams.
+
+## 7. Branches
+
+| Branch | What it is |
+|---|---|
+| `main` | Working Python code: M4/M5 vision implemented with tests, Gazebo world, docs |
+| `claude/optimistic-davinci-nl1jed` | Working branch that merges into `main` |
+| `claude/gambit-full-design-notebooks` | Practice branch: the whole design as notebook skeletons (signatures, design notes, test plans; no implementations). Fully implemented reference versions are in its history at commit `d2c4463`. Do not merge into `main` |

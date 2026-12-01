@@ -1,4 +1,4 @@
-"""M3 baseline: hand-crafted color + edge features -> scikit-learn classifier.
+"""M4 baseline: hand-crafted color + edge features -> scikit-learn classifier.
 
 Predicts the coarse targets from labels.py: occupancy (empty/occupied) and color3
 (empty/white/black). It does not tell piece types apart, so it is compared with the CNN at

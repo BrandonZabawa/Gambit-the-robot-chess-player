@@ -1,8 +1,8 @@
 # Gambit: The Robot Chess Teacher
 
-> **Status:** Proof of concept, in active development (Mark-I). Not yet a finished chess player.
+> **Status:** Mark-I in active development. Vision board-state recognition (M4) and move detection (M5) are implemented and tested on synthetic data; calibration (M3), capture, the engine, the game loop and the real arm are next. Not yet a finished chess player.
 >
-> **Docs:** a Wiki covering every design decision and code walkthrough is planned. See [Documentation and design decisions](#documentation-and-design-decisions).
+> **Plan:** deliverable IDs, status, timeline and decisions live in [docs/ROADMAP.md](docs/ROADMAP.md). Gazebo setup: [docs/gazebo.md](docs/gazebo.md).
 
 Gambit is an SO-ARM101 robot arm that plays physical chess against a human and adapts to that player's habits in order to teach them. The long-term goal is a platform that teaches complex board games by playing them, not by lecturing about them.
 
@@ -52,7 +52,8 @@ This table describes the planned approach. Nothing here is validated yet, and ea
 
 - Standard pick-and-place actions on a physical chessboard with an SO-ARM101.
 - Camera-based board and piece recognition.
-- A chess engine that plays at a chosen strength and adapts to the player where its player model is confident. Planned: when the model is uncertain, fall back to solid, strength-limited play.
+- A chess engine that plays at a chosen strength: Stockfish for analysis and ground truth, Maia for human-like play at a target rating.
+- Habit detection during play. Adapting to the player (teaching) is the first stretch goal: when the player model is uncertain, fall back to solid, strength-limited play.
 
 ### Later phases
 
@@ -66,7 +67,7 @@ This table describes the planned approach. Nothing here is validated yet, and ea
 
 ## Milestones
 
-Targets marked *(proposed)* are placeholders to confirm or change after measurements exist.
+Targets marked *(proposed)* are placeholders to confirm or change after measurements exist. The deliverable IDs (M1-M10, A1-A10), their status and dates are tracked in [docs/ROADMAP.md](docs/ROADMAP.md); this list is the outcome view.
 
 ### Hardware and execution
 
@@ -121,13 +122,15 @@ Notes:
 
 | Layer | Plan |
 |---|---|
-| Arm control and teleoperation | LeRobot on a laptop first |
-| Training | Imitation learning on a laptop or Jetson Orin graphics processor |
-| Chess engine | TBD (check its license, see below) |
-| Vision | TBD |
-| Real-time layer | Optional bare-metal STM32 firmware that owns the servo bus, enforces joint and torque limits, and talks to the computer over a serial or network link |
+| Language | Python first for everything; one C++ component (the `ros2_control` hardware interface) when real-time ROS control of the real arm needs it |
+| Arm control and teleoperation | LeRobot for bring-up, then ROS 2 nodes driving the servos through `ros2_control` |
+| Simulation | Gazebo + ROS 2 (world, board, pieces, camera, arm controllers; see `docs/gazebo.md`) |
+| Vision | OpenCV (ChArUco calibration, ArUco, homography) and PyTorch (ResNet-18, 13 square classes), python-chess legality checks (`gambit_vision/`) |
+| Chess engine | Stockfish (analysis, centipawn loss) and Maia (human-like play) over UCI via python-chess. Check both licenses |
+| Training | Google Colab GPU now; imitation learning (ACT) with LeRobot later; Jetson Orin for edge inference |
+| Real-time / firmware | Low-level C firmware depth goes to Project Storm, not Gambit |
 
-Development order: get the arm working and trained on the laptop first, then add the STM32 firmware as a real-time layer. Measure both paths on the same task.
+Development order: simulation first, then the real arm one step behind. Python until it works, C++ only where timing or the resume needs it.
 
 ---
 
@@ -168,7 +171,7 @@ Planned Wiki contents:
 | Later versions | To be defined as Mark-I measurements come in | Not started |
 | Final version | Custom-built robot for chess, Shogi, and other complex board games | Not started |
 
-Until the Wiki exists, this README is the source of truth.
+Until the Wiki exists, this README describes the project and `docs/ROADMAP.md` holds the plan.
 
 ---
 
@@ -178,6 +181,12 @@ Until the Wiki exists, this README is the source of truth.
 |---|---|
 | 2026-10 | Project started. Arm identified, hardware and licensing researched. |
 | 2026-10-13 | README expanded with the problem and approach table, claims and limits, and the documentation plan. |
+| 2026-10-21 | CAP5415 project description submitted (Gambit Vision: calibration, board state recognition, move detection). |
+| 2026-11-07 | Gazebo approved for the class project. |
+| 2026-11-13 | Master deliverables doc becomes the single source of truth (M1-M10, A1-A10, Recruiter core). |
+| 2026-11-18 | Gazebo world, board, pieces, camera and arm controllers tested headless (`docs/gazebo.md`). |
+| 2026-11-26 | Vision package set up; M4 classifiers, board assembly and evaluation, and M5 move detection implemented with tests (PRs #1, #2). |
+| 2026-12-01 | Roadmap updated: class report only, MVP by mid-January, Recruiter core by ~July 2027, hard cap Sep 2027 (`docs/ROADMAP.md`). Repo cleaned up. |
 
 ---
 
@@ -234,22 +243,38 @@ Until the Wiki exists, this README is the source of truth.
 - pybind11
 
 
-## Updated plan (11/4/2026)
-- Gazebo using vanishing pieces to test "Game-logic"
-    - Compare Gambits moves to ground-truth and fix its accuracy
-    - Verify the vanishing moves follows standard chess rules when playing games
-- Order the board, set up the environment, print the ChArUco board and ArUco markers
-- Overhead camera mount, lock focus, real intrinsic calibration
-- Gazebo world, simulated calibration compared against the true intrinsics
-- Pieces in Gazebo, PGN teleport replay script, homography and grid on simulated frames. Cut rule: if the pieces don’t render by November 11, Gazebo stays calibration-only.
-- Capture and auto-labeling tool. Real homography once the board arrives.
-- Real capture sessions under different lighting
-- Baseline classifier, ResNet-18 trained three ways (sim only, real only, mixed) in Colab
-- Board assembly with legality check, end to end. Move detection gate.
-- Evaluation, chesscog comparison, demo video
+## Current plan
+
+Full version with dates, scenarios and cut rules: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+- **Now (Dec 1-4):** class track in Gazebo. M4 capture as a sim data generator, train the CNN, evaluate, M5 on replayed games, M3 calibration in sim, then the written report.
+- **Winter break (~30 h/week):** arm bring-up, hand-eye calibration, pick-and-place, real-board vision. Mark-I MVP close or done by mid-January.
+- **Spring 2027 (one dedicated day/week):** finish the MVP, ROS 2 real-time servo control, safety, logging, demo video, minimal teaching with Maia. Checkpoint in early March.
+- **Summer 2027 (~30 h/week):** ACT, public LeRobot dataset and benchmark, MoveIt 2, Orin int8 or SmolVLA.
+- **Target:** Recruiter core around July 2027; hard cap September 2027.
+
+## Repository layout
+
+| Folder | What it is | Status |
+|---|---|---|
+| `gambit_vision/` | Python package: calibration, capture, baseline, ResNet-18, board assembly, evaluation, chesscog comparison, move detection | M4/M5 implemented and tested; M3 and capture empty |
+| `gambit_bringup/` | Gazebo world, models (board, pieces, camera, ArUco markers), configs (`board.yaml` is the source of truth for geometry) | World tested; some configs still empty |
+| `gambit_description/` | SO-ARM101 URDF and meshes | Done |
+| `gambit_arm/`, `gambit_game/`, `gambit_sim/` | Arm control, game loop, simulation tools | Placeholders (empty files) |
+| `docs/` | `ROADMAP.md` (plan), `gazebo.md` (sim setup) | |
+
+Run the vision tests:
+
+```bash
+pip install -e "gambit_vision[train,dev]"
+python -m pytest -q gambit_vision/tests
+```
+
+Branches: `main` holds the working code; `claude/gambit-full-design-notebooks` is a notebook practice branch with the whole design as skeletons (do not merge into `main`).
+
 ## License
 
-License to be decided. Before choosing, check the license of every dependency (chess engine, chess libraries, LeRobot, arm designs, vendor servo code) and confirm they are compatible with your plans for the project.
+GNU General Public License v3.0 (see `LICENSE`). Before releasing, confirm every dependency is compatible: Stockfish and lc0 are GPLv3; check Maia's weights, LeRobot, the SO-ARM100 meshes (Apache 2.0, see `gambit_description/meshes/LICENSE-SO-ARM100`) and any vendor servo code.
 
 ---
 

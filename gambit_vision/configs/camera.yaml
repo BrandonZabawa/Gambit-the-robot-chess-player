@@ -1,4 +1,4 @@
-# Filled in by M1 (calibration) and M2 (capture). Placeholder values.
+# Filled in by M3 (calibration) and M4 (capture). Placeholder values.
 intrinsics_file: ../calibration/camera_intrinsics.yaml
 markers:
   dictionary: DICT_4X4_50

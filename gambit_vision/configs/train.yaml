@@ -1,4 +1,4 @@
-# Shared config for M3 (training) and M4 (evaluation). Paths relative to gambit_vision/.
+# Shared config for M4 board state recognition (training + evaluation). Paths relative to gambit_vision/.
 data:
   crops_root: data/crops
   # Split by capture session; never put frames of one session in two splits.
@@ -10,7 +10,7 @@ data:
     synthetic_root: data/external/chesscog_synth
 
 baseline:
-  features: [hsv_hist, edge_density, lbp]      # TODO M3: confirm feature set
+  features: [hsv_hist, edge_density, lbp]      # TODO M4: confirm feature set
   classifier: svm                              # svm | random_forest | logistic
   targets: [occupancy, color3]
 

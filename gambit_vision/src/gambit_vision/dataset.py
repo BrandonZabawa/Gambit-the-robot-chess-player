@@ -1,4 +1,4 @@
-"""M3: load square crops written by capture.py (see docs/contracts.md).
+"""M4: load square crops written by capture.py (see docs/contracts.md).
 
 Also holds the shared board geometry (warp_board, crop_squares) used by capture.py and by
 the external-dataset loaders (ChessReD, chesscog synthetic).
@@ -172,7 +172,7 @@ def class_weights(df: pd.DataFrame) -> np.ndarray:
 
 
 # --------------------------------------------------------------------------- board geometry
-# Shared by M2 capture.py (own camera) and the external-dataset loaders below, so every
+# Shared by M4 capture.py (own camera) and the external-dataset loaders below, so every
 # crop the models see has the same geometry (docs/contracts.md, configs/camera.yaml).
 #
 # Top-down image layout (white at the bottom, like a diagram):

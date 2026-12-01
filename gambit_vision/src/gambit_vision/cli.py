@@ -1,7 +1,8 @@
 """Single command-line entry point: `gambit-vision <command>` (run from gambit_vision/).
 
 Command bodies stay thin: parse args, load config, call a function in the stage module.
-Most stage functions are still TODO skeletons; see docs/M3_TODO.md, M4_TODO.md, M5_TODO.md.
+M4/M5 are implemented; M3 (calibration, homography) and M4 capture are still empty.
+Remaining work: docs/M3_calibration_TODO.md, M4_board_state_TODO.md, M5_move_detection_TODO.md.
 """
 
 from pathlib import Path
@@ -28,7 +29,7 @@ def version() -> None:
     typer.echo(__version__)
 
 
-# ---------------------------------------------------------------- M3: training
+# ---------------------------------------------------------------- M4: training
 @app.command("list-sessions")
 def list_sessions(config: Path = DEFAULT_CFG) -> None:
     """List capture sessions under data.crops_root with their crop counts."""
@@ -64,7 +65,7 @@ def evaluate(checkpoint: Path, config: Path = DEFAULT_CFG,
     """Evaluate a CNN checkpoint on the test sessions; writes results/<run_name>/.
 
     The baseline is not 13-class (occupancy/color only), so it is evaluated
-    separately; see docs/M4_TODO.md.
+    separately; see docs/M4_board_state_TODO.md.
     """
     from gambit_vision.evaluate import evaluate_model
     from gambit_vision.train import CNNClassifier
@@ -102,7 +103,7 @@ def eval_moves(pgn: Path, frames_dir: Path) -> None:
     """Replay a recorded game and report move-detection accuracy.
 
     Needs a frame -> (64, 13) board_proba function (homography warp + crops + CNN);
-    that wiring depends on M1/M2 and is still TODO, so this errors until it exists.
+    that wiring needs M3 (homography) and M4 capture.py, which are still TODO, so this errors until it exists.
     """
     from gambit_vision.move_detection import evaluate_on_game
 

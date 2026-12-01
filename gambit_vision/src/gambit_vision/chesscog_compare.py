@@ -70,7 +70,7 @@ def run_chesscog(
 
     IMPORTANT: chesscog finds the board itself in a perspective photo (its corner detector
     looks for the grid lines of the whole board plus surroundings). It needs RAW, unwarped
-    camera frames, not our warped top-down frames/*.png -> save raw frames in M2 capture.
+    camera frames, not our warped top-down frames/*.png -> save raw frames in M4 capture.
 
     Invocation (chesscog/recognition/recognition.py):
         recognizer = ChessRecognizer()                  # loads models from models://
