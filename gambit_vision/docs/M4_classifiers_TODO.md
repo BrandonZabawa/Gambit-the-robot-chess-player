@@ -1,4 +1,4 @@
-# M3 TODO: square classifiers
+# M4 TODO: square classifiers
 
 Design skeleton (all in `notebooks/`): `labels.ipynb`, `dataset.ipynb`, `baseline.ipynb`,
 `train.ipynb` hold the constants, signatures and design notes; every function body is a TODO
@@ -11,7 +11,7 @@ loading) is implemented. Work through the list below in order.
 - [ ] `notebooks/dataset.ipynb`: `list_sessions`, `load_manifest` (adds `abs_path`, `y`, `y_occ`,
       `y_color3`), `split_by_session`, `read_crop`, `SquareCropDataset`, `class_weights`.
 - [ ] Fill `data.train_sessions / val_sessions / test_sessions` in `configs/train.yaml` once
-      M2 capture sessions exist. Keep each session in one split only (`split_by_session` checks).
+      M4 capture sessions exist. Keep each session in one split only (`split_by_session` checks).
 - [ ] Choose a session naming rule that separates sim from real (e.g. `sim_*` vs `s01_*`) so the
       three experiments are just different session lists.
 - [ ] `notebooks/dataset.ipynb: build_transforms`: settle the augmentation set (flips, perspective, blur).

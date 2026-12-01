@@ -2,7 +2,7 @@
 
 Design skeleton: `notebooks/board_assembly.ipynb`, `evaluate.ipynb`, `chesscog_compare.ipynb`
 hold the dataclasses, constants, signatures and design notes; every function body is a TODO
-and each `## Self-check` is a test plan to turn into asserts. Depends on M3 (`labels`,
+and each `## Self-check` is a test plan to turn into asserts. Depends on M4 (`labels`,
 `dataset`, a classifier with `predict_proba(crops) -> (N, 13)`).
 Run everything from `notebooks/run_evaluate.ipynb` and `notebooks/run_chesscog.ipynb`.
 

@@ -1,4 +1,4 @@
-# M5 (optional): move detection — remaining work
+# M5 TODO: move detection
 
 Code and self-checks: `notebooks/move_detection.ipynb`. Run: `notebooks/run_move_detection.ipynb`.
 
@@ -24,7 +24,7 @@ every function body is a TODO and the `## Self-check` is a test plan to turn int
       Consider blur/downsampling, a per-square max diff, or a hand mask.
 - [ ] **Frame -> probabilities** — the `board_proba` callable in `notebooks/run_move_detection.ipynb`:
       warp with `notebooks/homography.ipynb: warp_board`, crop with
-      `notebooks/capture.ipynb: extract_all_crops`, run an M3 model's `predict_proba`.
+      `notebooks/capture.ipynb: extract_all_crops`, run an M4 model's `predict_proba`.
 - [ ] **`MoveTracker`** (`__init__`, `process_frame`, `run`) — call `infer_move`, skip
       "no move", hold ambiguous results instead of pushing a guess, push and record events.
       Optional: cross-check with `notebooks/board_assembly.ipynb: assemble(probs)` (`%run` it).

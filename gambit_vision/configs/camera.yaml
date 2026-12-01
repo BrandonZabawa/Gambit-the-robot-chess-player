@@ -1,15 +1,15 @@
-# Camera, markers, warp and crop settings for M1 (calibration, homography) and M2 (capture).
+# Camera, markers, warp and crop settings for M3 (calibration, homography) and M4 (capture).
 # Paths are relative to gambit_vision/. Board geometry (square size, border, marker size and
 # ids) comes from gambit_bringup/config/board.yaml; the copy below must match it.
 intrinsics_file: calibration/camera_intrinsics.yaml   # written by run_calibrate.ipynb
 board_yaml: ../gambit_bringup/config/board.yaml
 
 camera:
-  device: 0              # cv2.VideoCapture index (TODO M1: set for the real camera)
+  device: 0              # cv2.VideoCapture index (TODO M3: set for the real camera)
   width: 640
   height: 480
 
-# ChArUco calibration target (M1). Printed by markers.ipynb. A different dictionary than the
+# ChArUco calibration target (M3). Printed by markers.ipynb. A different dictionary than the
 # board markers so the calibration board can never be mistaken for a corner marker.
 charuco:
   dictionary: DICT_5X5_100

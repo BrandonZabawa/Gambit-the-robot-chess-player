@@ -250,16 +250,16 @@ Until the Wiki exists, this README is the source of truth.
 ## Repository layout (notebook branch)
 
 All Python is in Jupyter notebooks (see [docs/notebooks.md](docs/notebooks.md)); C/C++, CMake,
-YAML, SDF and the ROS launch file are normal files. Start with each package's `00_overview.ipynb`.
+YAML, SDF and the ROS launch file are normal files. Start with each package's `00_overview.ipynb`. The plan, deliverable IDs and dates are in [docs/ROADMAP.md](docs/ROADMAP.md).
 
 The code is a **design skeleton**: every function has its signature, a docstring and `# Design:`
 notes on the approach, and raises `NotImplementedError` until it is written. Each notebook ends with
 a self-check *plan* (the tests to write). Fully implemented reference versions live in git history
-(commit `d2c4463`) and, for vision M3-M5, on branch `claude/optimistic-davinci-nl1jed`.
+(commit `d2c4463`) and, for vision M4-M5, on `main`.
 
 | Folder | Deliverables |
 |---|---|
-| `gambit_vision/notebooks/` | CAP5415 M1-M5: calibration, homography + grid, capture/auto-labeling, baseline, ResNet-18, board assembly, evaluation, chesscog comparison, move detection; plus placement verification and camera-vs-engine board sync |
+| `gambit_vision/notebooks/` | CAP5415 M3-M5: calibration, homography + grid, capture/auto-labeling, baseline, ResNet-18, board assembly, evaluation, chesscog comparison, move detection; plus placement verification and camera-vs-engine board sync |
 | `gambit_arm/notebooks/` | Square map, STS servo bus, SO-101 kinematics, safety, pick-and-place, grasp verify-and-retry, repeatability and trial run notebooks, LeRobot teleop/imitation learning |
 | `gambit_game/notebooks/` | Engine at a chosen strength, physical move sequences (captures, castling, en passant, promotion), game state machine, recovery, logging |
 | `gambit_teach/notebooks/` | Habit features, player model with confidence/OOD, teacher move selection with fallback, balanced-outcome metrics, OOD testing, disclosure decision |
