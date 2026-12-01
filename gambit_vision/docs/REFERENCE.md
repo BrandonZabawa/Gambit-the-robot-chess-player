@@ -54,3 +54,8 @@ Results go to `results/class_reference/` (`SUMMARY.md`, `summary.json`, `metrics
 - Simulated images with simple cylinder pieces: the numbers are not real-board results.
 - chesscog was not run (separate install; trained on real pieces, so not a fair test on sim pieces).
 - No hand detection is needed in sim beyond the simulated arm; real games need tuning.
+- Longer training did not help. A 16-epoch rerun on the same data (`--reuse-data --epochs 16`)
+  reached 0.966 validation accuracy, but on the test session it scored lower: per-square 0.918,
+  full-board 0.012, M5 93/95. It overfits the three training sessions, and sim_s5's lighting is
+  a domain gap. The committed results (`docs/reference_results/`) are from the 8-epoch run.
+  Better levers: pretrained weights, more sessions, stronger color augmentation, and early stopping on val.
