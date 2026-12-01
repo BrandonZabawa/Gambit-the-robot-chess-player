@@ -68,6 +68,34 @@ passes its acceptance test and its number is recorded in the README.
 Rough remaining effort after the Mark-I MVP (items 1-11): items 12-19 take about 160-315 hours.
 Section 3 gives the order to do them in if time runs short (13, 16, then 19 or 14).
 
+## 1c. Reminders: Dec 1-4 work split
+
+**First half, no Gazebo (Dec 1-2)**
+- [ ] `gambit_vision/src/gambit_vision/capture.py` (M4): PGN -> labels -> crops -> `manifest.csv` (frame grab added in the Gazebo half)
+- [ ] `gambit_vision/src/gambit_vision/calibration.py`, `homography.py`, `tests/test_homography.py` (M3)
+- [ ] `gambit_game/src/gambit_game/`: `engine.py` (Stockfish + Maia), `physical_moves.py`, `game_manager.py`, `recovery.py`, `logger.py`, `game_loop.py`, new `habits.py`; tests; `pyproject.toml`; `gambit_bringup/config/game.yaml`
+- [ ] `gambit_arm/src/gambit_arm/`: `square_map.py`, `kinematics.py`, `safety.py`, `pick_place.py` (planning); tests; `pyproject.toml`; `gambit_bringup/config/safety.yaml`
+
+**Second half, Gazebo (Dec 2-3, Dec 4 buffer)**
+- [ ] `gambit_sim/src/gambit_sim/teleport.py`, `data_generator.py`; Gazebo frame grab in `capture.py`
+- [ ] `gambit_bringup/launch/gambit.launch.py`, `configs/data_generator.yaml`
+- [ ] Generate sim sessions, evaluate (M4), run M5 on replayed games, M3 sim calibration
+- [ ] Optional: teleport game loop, pick-and-place in Gazebo
+- [ ] Report
+
+**Both halves: GPU pipeline notebook (write it yourself)**
+- [ ] `gambit_vision/notebooks/run_pipeline_gpu.ipynb`, run in Google Colab with a GPU runtime so
+      training takes minutes, not hours. Suggested cells:
+  1. Runtime check: `torch.cuda.is_available()`, GPU name.
+  2. Clone the repo (your working branch) and `pip install -e "gambit_vision[train,dev]"`.
+  3. Mount Google Drive; point `data/`, `models/`, `results/` at Drive so data and checkpoints survive the session.
+  4. Run the tests (`python -m pytest -q gambit_vision/tests`) as a sanity check.
+  5. Load the crops from the Gazebo half (zip on Drive); check sessions with `gambit-vision list-sessions`.
+  6. Train the baseline, then the CNN (`gambit-vision train-cnn --run-name sim_only`); optional pretraining run.
+  7. Evaluate (`gambit-vision evaluate <checkpoint>`, `evaluate_baseline`); show the metrics and confusion matrix.
+  8. M5: run `evaluate_on_game` on replayed games with the trained model.
+  9. Copy `results/` to Drive for the report.
+
 ## 2. Class track: CAP5415 (M3, M4, M5)
 
 - **Deliverable:** a written report only. The presentation was dropped (Nov 20).
