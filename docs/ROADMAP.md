@@ -182,6 +182,11 @@ and the loop recovers from misplacements (M2-M10 plus hand-eye).
 - **Engines:** Stockfish is the ground truth (evaluation, centipawn loss, blunder labels); Maia
   (on lc0, or a newer Maia release) plays human-like moves at a target rating and predicts the
   player's moves. Open question: target ~1700 (M6 / S2-lite) or 1900+ (Recruiter core).
+- **Debugging and visualization: rosbag2 + Foxglove** (Storm uses Foxglove too). Record camera,
+  joint states, board FEN and game events with rosbag2 during every session; inspect them live or
+  replay them in Foxglove (images, 3D/TF view of the arm and board, plots of joint tracking and
+  timing). Bags double as datasets for offline vision tests, and Foxglove layouts make demo footage.
+  Start in Phase 2 with the first ROS 2 nodes.
 - **Point clouds are a Phase 3 addition, not part of the MVP.** RGB alone covers board recognition
   and move detection, and the SO-ARM101 has no depth sensor, so this needs an RGB-D camera (a
   close-range model such as an Intel RealSense D405 suits a board about 40 cm away). Uses in Gambit:
