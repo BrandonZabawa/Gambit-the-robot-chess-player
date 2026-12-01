@@ -34,6 +34,40 @@ the Recruiter core (master doc rule).
 
 ---
 
+## 1b. Recruiter core checklist (what is left)
+
+The 19 job-facing deliverables from the master doc, in build order. An item is done when it
+passes its acceptance test and its number is recorded in the README.
+
+| # | ID | Deliverable | Number to capture | Status |
+|---|---|---|---|---|
+| **Phase 1: class** | | | | |
+| 1 | M3 | Camera and board calibration | Reprojection error (px) | [ ] Not started |
+| 2 | M4 + legality filter | Board state recognition | Per-square and full-board accuracy vs chesscog | [ ] Code done; capture + runs left |
+| 3 | M5 | Move detection | Move accuracy on 100 moves | [ ] Code done; runs on replayed games left |
+| **Phase 2: winter break / spring** | | | | |
+| 4 | M1 | Repository, README, demo video | Demo video link | [ ] Docs done; demo video left |
+| 5 | M2 | Arm bring-up in simulation (then real arm) | Joint tracking error | [ ] Gazebo arm works; measurement + real arm left |
+| 6 | Hand-eye | Camera-to-robot calibration | Placement error (mm) | [ ] Not started |
+| 7 | M7 | Piece pick-and-place | Grasp success rate | [ ] Not started |
+| 8 | M6 + M8 | Engine integration (Stockfish + Maia) and game loop with recovery | Interventions per game | [ ] Not started |
+| 9 | M9 | Safety basics | Faults caught in tests | [ ] Not started |
+| 10 | M10 + timing log | Per-move data capture and per-stage timing | Milliseconds per stage | [ ] Not started |
+| 11 | A9 | ROS 2 architecture | Node graph figure | [ ] Comes with M7/M8 as ROS nodes |
+| **Phase 3: spring / summer 2027** | | | | |
+| 12 | A6 | Learned manipulation (ACT, then Diffusion Policy) | Success vs number of demonstrations | [ ] Stretch |
+| 13 | A7 + dataset | One-command benchmark + public LeRobot dataset | Benchmark table | [ ] Not started |
+| 14 | New | SmolVLA fine-tune | Success vs ACT | [ ] Not started |
+| 15 | A5 | Perception robustness (domain randomization) | Real-board accuracy gain | [ ] Not started |
+| 16 | New | MoveIt 2 planning | Collision-free plan rate | [ ] Not started |
+| 17 | New | Kalman-filtered board pose and belief grid | Accuracy with a hand blocking the view | [ ] Not started |
+| 18 | A1 + A4 + A10 | Teaching layer v1 | Habit recurrence drop | [ ] Stretch (minimal version first) |
+| **Phase 4: edge** | | | | |
+| 19 | S6 + int8 | Jetson Orin deployment with quantization | Milliseconds per frame, accuracy drop | [ ] Not started |
+
+Rough remaining effort after the Mark-I MVP (items 1-11): items 12-19 take about 160-315 hours.
+Section 3 gives the order to do them in if time runs short (13, 16, then 19 or 14).
+
 ## 2. Class track: CAP5415 (M3, M4, M5)
 
 - **Deliverable:** a written report only. The presentation was dropped (Nov 20).
