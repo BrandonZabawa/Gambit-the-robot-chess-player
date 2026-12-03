@@ -1,3 +1,5 @@
+"""Tests for evaluate.py and chesscog_compare.py: metrics, plots, the results folder and the chesscog join."""
+
 import json
 import math
 import sys
@@ -20,6 +22,7 @@ from gambit_vision.labels import CLASS_TO_INDEX, CLASSES, NUM_CLASSES, board_to_
 
 
 def test_per_square_accuracy():
+    """Per-square accuracy counts matching labels, is NaN when empty, and rejects mismatched lengths."""
     assert per_square_accuracy(["P", "empty", "k", "q"], ["P", "empty", "k", "Q"]) == 0.75
     assert math.isnan(per_square_accuracy([], []))
     with pytest.raises(ValueError):
@@ -27,6 +30,7 @@ def test_per_square_accuracy():
 
 
 def test_full_board_accuracy_ignores_non_placement_fields():
+    """Full-board accuracy compares only piece placement, so full FENs and board FENs mix."""
     start = chess.STARTING_FEN
     after = chess.Board()
     after.push_san("e4")
@@ -34,12 +38,14 @@ def test_full_board_accuracy_ignores_non_placement_fields():
 
 
 def test_confusion_matrix_plot(tmp_path):
+    """The confusion matrix plot is saved and the returned matrix is 13 x 13."""
     out = tmp_path / "cm.png"
     cm = confusion_matrix_plot(["P", "P", "empty"], ["P", "p", "empty"], out)
     assert out.exists() and cm.shape == (13, 13)
 
 
 def test_squares_wrong():
+    """squares_wrong counts differing squares, and a missing prediction counts as all 64 wrong."""
     after = chess.Board()
     after.push_san("e4")
     assert squares_wrong(chess.STARTING_FEN, after.board_fen()) == 2
@@ -47,6 +53,7 @@ def test_squares_wrong():
 
 
 def test_compare(tmp_path):
+    """compare() joins our boards with chesscog's and marks who got each board right."""
     after = chess.Board()
     after.push_san("e4")
     ours = tmp_path / "ours.csv"
@@ -60,6 +67,7 @@ def test_compare(tmp_path):
 
 
 def test_per_class_accuracy():
+    """Per-class recall is computed per true class; classes never seen are None."""
     acc = per_class_accuracy(["P", "P", "empty"], ["P", "B", "empty"])
     assert acc["P"] == 0.5 and acc["empty"] == 1.0 and acc["K"] is None
 
@@ -68,6 +76,7 @@ def test_per_class_accuracy():
 # Each fake crop encodes what the fake classifier should answer: red channel = 10 * index of
 # the top class; green channel = 10 * index of a runner-up + 5 (0 = confident one-hot).
 def _write_crop(path, top: int, second: int | None = None):
+    """Write a tiny crop whose color tells FakeClassifier what to answer (see comment above)."""
     import cv2
 
     img = np.zeros((20, 10, 3), np.uint8)       # BGR
@@ -78,7 +87,9 @@ def _write_crop(path, top: int, second: int | None = None):
 
 
 class FakeClassifier:
+    """Decodes each crop's color into (13,) probabilities: one-hot, or 0.6/0.4 when a runner-up is encoded."""
     def predict_proba(self, crops):
+        """Return (N, 13) probabilities decoded from the crops' pixel colors."""
         out = np.zeros((len(crops), NUM_CLASSES))
         for i, c in enumerate(crops):            # crops are RGB from dataset.read_crop
             top, g = int(c[0, 0, 0]) // 10, int(c[0, 0, 1])
@@ -90,9 +101,11 @@ class FakeClassifier:
 
 
 class FakeBaseline:
+    """Decodes crop colors into occupancy / color3 predictions, like a perfect baseline."""
     targets = ("occupancy", "color3")
 
     def predict(self, crops, target="color3"):
+        """Return occupancy or color3 class indices decoded from the crops' pixel colors."""
         idx = [int(c[0, 0, 0]) // 10 for c in crops]
         labs = [CLASSES[i] for i in idx]
         if target == "occupancy":
@@ -125,6 +138,7 @@ def _fake_dataset(root):
 
 
 def _cfg(tmp_path, run_name):
+    """Evaluation config dict pointing at the fake dataset and a results folder under tmp_path."""
     return {
         "data": {"crops_root": str(tmp_path / "crops"), "test_sessions": ["s1"]},
         "assembly": {"low_confidence_threshold": 0.6},
@@ -133,6 +147,7 @@ def _cfg(tmp_path, run_name):
 
 
 def test_evaluate_model_writes_results(tmp_path):
+    """evaluate_model writes every output file, computes the expected metrics (repair fixes the bad board), and its boards.csv feeds compare()."""
     _fake_dataset(tmp_path / "crops")
     m = evaluate_model(_cfg(tmp_path, "fake"), FakeClassifier())
     out = tmp_path / "results" / "fake"
@@ -170,6 +185,7 @@ def test_evaluate_model_writes_results(tmp_path):
 
 
 def test_evaluate_baseline(tmp_path):
+    """evaluate_baseline scores occupancy and color3 and writes its per-target files."""
     _fake_dataset(tmp_path / "crops")
     m = evaluate_baseline(_cfg(tmp_path, "baseline"), FakeBaseline())
     out = tmp_path / "results" / "baseline"
@@ -180,6 +196,7 @@ def test_evaluate_baseline(tmp_path):
 
 
 def test_evaluate_model_requires_test_sessions(tmp_path):
+    """Evaluating without held-out test sessions is an error, not a silent empty run."""
     cfg = _cfg(tmp_path, "x")
     cfg["data"]["test_sessions"] = []
     with pytest.raises(ValueError, match="test_sessions"):
@@ -188,16 +205,19 @@ def test_evaluate_model_requires_test_sessions(tmp_path):
 
 # --------------------------------------------------------------------------- chesscog
 def test_run_chesscog_missing_gives_install_help(monkeypatch, tmp_path):
+    """If chesscog is not installed, the error message says how to install it."""
     monkeypatch.setitem(sys.modules, "chesscog", None)  # makes `import chesscog...` fail
     with pytest.raises(ImportError, match="pip install chesscog"):
         run_chesscog([tmp_path / "x.png"])
 
 
 def test_run_chesscog_with_fake_recognizer(tmp_path):
+    """run_chesscog returns one FEN per image, and "" for an image that fails."""
     import cv2
 
     class FakeRecognizer:
         def predict(self, img, turn):
+            """Return occupancy or color3 class indices decoded from the crops' pixel colors."""
             assert img.shape == (8, 8, 3) and turn == chess.WHITE
             return chess.Board(), np.zeros((4, 2))
 
@@ -209,6 +229,7 @@ def test_run_chesscog_with_fake_recognizer(tmp_path):
 
 
 def test_run_chesscog_to_csv(monkeypatch, tmp_path):
+    """run_chesscog_to_csv derives session/frame ids from the paths and writes the CSV."""
     import cv2
 
     import gambit_vision.chesscog_compare as cc

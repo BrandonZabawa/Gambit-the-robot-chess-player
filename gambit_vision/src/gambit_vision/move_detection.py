@@ -23,6 +23,26 @@ imported lazily (only for reading images/videos and the optional skin mask).
 Image orientation convention (top-down warped image): a8 is the top-left square, h1 the
 bottom-right one (white at the bottom, like a printed diagram), with `margin_px` pixels of
 border around the 8 x 8 squares. Pass white_at_bottom=False if the warp is rotated 180 deg.
+
+Role in the pipeline
+    M4 answers "what is on the board in this image?". M5 answers "what move was just
+    played?", which is what the robot actually needs to respond. The key idea is that
+    the board is never re-read from scratch: we know the previous position, so only
+    the ~20-40 legal moves from it are possible, and the camera only has to pick the
+    one that best matches. That is why move accuracy stays high even when per-square
+    classification is imperfect.
+
+Sections
+    preprocessing   grayscale / downsample / blur, frame and per-square differences
+    stable frames   StableFrameDetector state machine (when has the hand left?)
+    move inference  infer_move: score every legal move against the probabilities
+    tracking        MoveTracker: detector + classifier + infer_move over a stream
+    evaluation      evaluate_on_game: replay a recorded game, score against its PGN
+    simulation      synthetic frames + fake classifier for tests
+
+Work done (M5): all of the above, including unknown side to move, two-ply recovery
+for missed frames, ambiguity handling with an optional confirmation callback,
+resync-based scoring so one mistake does not cascade, and special-move statistics.
 """
 
 from __future__ import annotations
@@ -50,6 +70,7 @@ if TYPE_CHECKING:  # board_assembly is M4; import lazily at runtime
 # --------------------------------------------------------------------------- preprocessing
 
 def _to_gray(frame: np.ndarray) -> np.ndarray:
+    """Average color channels to float32 grayscale (gray input passes through as float32)."""
     f = np.asarray(frame, dtype=np.float32)
     return f.mean(axis=2) if f.ndim == 3 else f
 
@@ -84,6 +105,7 @@ def preprocess_frame(frame: np.ndarray, downsample: int = 1, blur_sigma: float =
     d = int(downsample)
     if d > 1:
         h, w = (f.shape[0] // d) * d, (f.shape[1] // d) * d
+        # Trim to a multiple of d, then average each d x d block into one pixel.
         f = f[:h, :w].reshape(h // d, d, w // d, d).mean(axis=(1, 3))
     if blur_sigma > 0:
         f = _gaussian_blur(f, blur_sigma)
@@ -111,7 +133,7 @@ def _per_square_mean(img: np.ndarray, square_px: float, margin_px: float = 0.0,
     square_px / margin_px are in the pixel units of `img` (may be fractional after
     downsampling; square borders are rounded to whole pixels).
     """
-    edges = np.round(margin_px + square_px * np.arange(9)).astype(int)
+    edges = np.round(margin_px + square_px * np.arange(9)).astype(int)   # 9 grid lines per axis
     if edges[-1] > min(img.shape[:2]):
         raise ValueError(f"image {img.shape} too small for 8 squares of {square_px}px "
                          f"+ margin {margin_px}px")
@@ -170,6 +192,8 @@ def skin_mask(frame_bgr: np.ndarray) -> np.ndarray:
 # --------------------------------------------------------------------------- stable frames
 
 class State(str, Enum):
+    """Phases of StableFrameDetector (a str Enum so it prints and serializes readably)."""
+
     IDLE = "idle"          # board static, nothing happening
     MOTION = "motion"      # large frame differences (hand over the board)
     SETTLING = "settling"  # differences small again, waiting for settle_frames in a row
@@ -213,6 +237,10 @@ class StableFrameDetector:
                  hand_check: bool = True, pixel_change_threshold: float = 25.0,
                  max_changed_fraction: float = 0.2, skin_check: bool = False,
                  skin_fraction: float = 0.02, hand_timeout_frames: int | None = None) -> None:
+        """Store the thresholds (see the class docstring for what each one controls) and reset.
+
+        hand_timeout_frames defaults to 4 x settle_frames.
+        """
         self.diff_threshold = diff_threshold
         self.settle_frames = settle_frames
         self.min_motion_frames = min_motion_frames
@@ -232,6 +260,7 @@ class StableFrameDetector:
         self.reset()
 
     def reset(self) -> None:
+        """Forget all frames and return to IDLE (e.g. when a new game starts)."""
         self.state = State.IDLE
         self.prev_frame: np.ndarray | None = None
         self.reference_frame: np.ndarray | None = None  # last still frame before motion
@@ -248,14 +277,18 @@ class StableFrameDetector:
 
     # -- helpers
     def _prep(self, frame: np.ndarray) -> np.ndarray:
+        """Preprocess a frame with this detector's downsample/blur settings."""
         return preprocess_frame(frame, self.downsample, self.blur_sigma)
 
     def _square_means(self, diff: np.ndarray) -> np.ndarray:
+        """Per-square mean of a downsampled difference image (geometry scaled by downsample)."""
         d = self.downsample
         return _per_square_mean(diff, self.square_px / d, self.margin_px / d,
                                 self.white_at_bottom)
 
     def _motion_statistic(self, p_prev: np.ndarray, p_cur: np.ndarray) -> float:
+        """How much changed between two preprocessed frames: max per-square mean
+        difference if board geometry is known, else the whole-image mean difference."""
         diff = np.abs(p_cur - p_prev)
         if self.square_px:
             self.last_square_diff = self._square_means(diff)
@@ -296,8 +329,21 @@ class StableFrameDetector:
 
     # -- main entry point
     def update(self, frame: np.ndarray) -> bool:
+        """Feed the next frame; return True on the single frame where the board is stable again.
+
+        Transitions:
+          IDLE     -> MOTION    when the difference to the previous frame exceeds diff_threshold
+          MOTION   -> SETTLING  when it drops again after >= min_motion_frames of motion
+                                 (shorter blips go back to IDLE: noise, flicker)
+          SETTLING -> MOTION    if motion resumes
+          SETTLING -> STABLE    after settle_frames still frames and no hand detected
+                                 (or hand_timeout_frames reached) -> returns True
+          STABLE   -> IDLE/MOTION on the next frame
+        While IDLE the reference frame keeps updating, so it is always the last still
+        frame before the motion started.
+        """
         p = self._prep(frame)
-        if self.prev_frame is None:
+        if self.prev_frame is None:              # very first frame: nothing to compare with
             self.prev_frame = self.reference_frame = frame
             self._prev_p = self._ref_p = p
             return False
@@ -347,6 +393,8 @@ Candidate = Union[chess.Move, None, tuple]  # single move, "no move", or (move1,
 
 @dataclass
 class MoveResult:
+    """Outcome of infer_move: the chosen candidate, how confident, and the full ranking."""
+
     move: chess.Move | None        # None = board judged unchanged; first ply for two-ply
     san: str | None                # SAN in the previous position ("e4 e5" for two plies)
     score: float                   # log-likelihood of the best candidate (minus penalties)
@@ -363,12 +411,17 @@ class MoveResult:
 
 
 def placement_log_likelihood(labels: Sequence[str], log_probs: np.ndarray) -> float:
-    """Sum over squares of log P(square has this label)."""
+    """Sum over squares of log P(square has this label).
+
+    Treating squares as independent, this is the log-probability that the image
+    shows exactly this placement. infer_move uses it to score each candidate move.
+    """
     idx = np.fromiter((CLASS_TO_INDEX[x] for x in labels), dtype=np.int64, count=64)
     return float(log_probs[np.arange(64), idx].sum())
 
 
 def _flip_turn(board: chess.Board) -> chess.Board:
+    """Copy of `board` with the other side to move (used when the turn is not trusted)."""
     b = board.copy(stack=False)
     b.turn = not b.turn
     b.ep_square = None  # an en passant right only exists for the side that was to move
@@ -421,6 +474,8 @@ def infer_move(prev_board: chess.Board, square_probs_after: np.ndarray, *,
                           placement_log_likelihood(board_to_labels(board), log_probs)))
             board.pop()
 
+    # Upper bound: the score if every square took its single most likely class. A big gap
+    # between this and the best legal move means no single move explains the frame well.
     upper = float(log_probs.max(axis=1).sum())
     best_single = max((c[3] for c in cands), default=float("-inf"))
     deficit = upper - best_single
@@ -527,6 +582,8 @@ AskFn = Callable[[chess.Board, MoveResult], "chess.Move | None"]
 
 @dataclass
 class MoveEvent:
+    """One stable-frame decision by MoveTracker (accepted move, ambiguous, or no move)."""
+
     frame_index: int
     result: MoveResult
     fen_after: str
@@ -559,6 +616,10 @@ class MoveTracker:
                  ambiguity_margin: float = 2.0, *, unknown_turn: bool = False,
                  two_ply_threshold: float | None = 4.0, two_ply_penalty: float = 1.0,
                  on_ambiguous: AskFn | None = None) -> None:
+        """Set up the tracker at start_board (default: the opening position).
+
+        Uses a default StableFrameDetector if none is given; the event lists start empty.
+        """
         self.board_proba = board_proba
         self.board = start_board.copy() if start_board is not None else chess.Board()
         self.detector = detector or StableFrameDetector()
@@ -592,6 +653,7 @@ class MoveTracker:
                           turn_flipped=board.turn != self.board.turn)
 
     def _apply(self, result: MoveResult) -> None:
+        """Push the accepted move(s) onto the tracked board, fixing the side to move if needed."""
         if result.turn is not None and result.turn != self.board.turn:
             # the side to move was wrong (unknown_turn): flip before pushing
             self.board.turn = result.turn
@@ -601,6 +663,7 @@ class MoveTracker:
         self.unknown_turn = False  # after one real move the turn is known
 
     def _record(self, kind: str, result: MoveResult, probs: np.ndarray) -> MoveEvent:
+        """Create a MoveEvent, file it in the list for its kind and in history, and return it."""
         event = MoveEvent(self._frame_index, result, self.board.fen(), kind, probs)
         {"move": self.events, "ambiguous": self.ambiguous_events,
          "no_move": self.no_move_events}[kind].append(event)
@@ -610,7 +673,7 @@ class MoveTracker:
     def process_frame(self, frame: np.ndarray) -> MoveEvent | None:
         """Feed one warped frame; return a MoveEvent when a move was recognized."""
         self._frame_index += 1
-        if not self.detector.update(frame):
+        if not self.detector.update(frame):      # only stable frames are classified
             return None
         probs = np.asarray(self.board_proba(frame), dtype=np.float64)
         result = infer_move(self.board, probs, ambiguity_margin=self.ambiguity_margin,
@@ -663,6 +726,7 @@ def _load_game(pgn: str | Path | chess.pgn.Game) -> chess.pgn.Game:
 
 
 def _special_kind(board: chess.Board, move: chess.Move) -> str | None:
+    """"castling", "en_passant", "promotion" or None, for the special-move statistics."""
     if board.is_castling(move):
         return "castling"
     if board.is_en_passant(move):
@@ -729,6 +793,7 @@ def evaluate_on_game(pgn_path: str | Path | chess.pgn.Game,
     event_log: list[dict] = []
 
     def resync(j: int) -> None:
+        """Reset the tracker to the true position after ply j (counted as a resync)."""
         nonlocal k, resyncs
         tracker.board = boards[j].copy()
         tracker.unknown_turn = False
@@ -828,6 +893,8 @@ def render_board(board: chess.Board, square_px: int = 8) -> np.ndarray:
 
 @dataclass
 class SimulatedGame:
+    """Everything simulate_game_frames produces: frames, fake classifier and ground truth."""
+
     frames: list[np.ndarray]
     board_proba: ProbaFn            # frame -> noisy one-hot probabilities of what it shows
     frame_plies: list[int]          # true number of plies played at each frame
@@ -869,12 +936,14 @@ def simulate_game_frames(pgn: str | Path | chess.pgn.Game, noise: float = 0.1, *
     plies: list[int] = []
 
     def still(ply: int, count: int) -> None:
+        """Append `count` noisy still frames of the position after `ply` plies."""
         img = render_board(boards[ply], square_px)
         for _ in range(count):
             frames.append(img + rng.normal(0, sensor_noise, img.shape).astype(np.float32))
             plies.append(ply)
 
     def motion(before: int, after: int) -> None:
+        """Append hand frames: a random blob over the board, position switching half way."""
         side = int(round(size * math.sqrt(hand_fraction)))
         for i in range(motion_frames):
             ply = before if i < motion_frames // 2 else after
@@ -895,6 +964,7 @@ def simulate_game_frames(pgn: str | Path | chess.pgn.Game, noise: float = 0.1, *
                 still(ply + 1, still_frames)
 
     def board_proba(frame: np.ndarray) -> np.ndarray:
+        """Fake classifier: decode each square's intensity to a class, then add noise."""
         means = _per_square_mean(_to_gray(frame), square_px)
         cls = np.clip(np.round((means - _SIM_BASE) / _SIM_STEP), 0, NUM_CLASSES - 1).astype(int)
         probs = noise * rng.dirichlet(np.ones(NUM_CLASSES), size=64)

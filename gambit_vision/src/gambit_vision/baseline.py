@@ -1,8 +1,25 @@
 """M4 baseline: hand-crafted color + edge features -> scikit-learn classifier.
 
-Predicts the coarse targets from labels.py: occupancy (empty/occupied) and color3
-(empty/white/black). It does not tell piece types apart, so it is compared with the CNN at
-the occupancy / color level, not on all 13 classes.
+Role in the pipeline
+    The non-deep-learning reference point for M4. It answers "how far do simple
+    image statistics get you?" so the CNN's accuracy has something to be compared
+    against in the report.
+
+What it predicts
+    The coarse targets from labels.py: occupancy (empty/occupied) and color3
+    (empty/white/black). It does not tell piece types apart, so it is compared with
+    the CNN at the occupancy / color level, not on all 13 classes.
+
+How it works
+    1. Each square crop is turned into a fixed-length feature vector: an HSV color
+       histogram (piece color), Canny edge density (is there an object), and a
+       local-binary-pattern texture histogram (flat square vs carved piece).
+    2. A scikit-learn classifier (random forest, SVM or logistic regression, behind
+       a StandardScaler) is trained per target on those features.
+    3. Accuracy and confusion matrices on the train and val sessions are saved as JSON.
+
+Work done (M4): all three features (LBP written in numpy, no scikit-image),
+the classifier wrapper with save/load, evaluation, and the train_baseline entry point.
 """
 
 from __future__ import annotations
@@ -14,11 +31,13 @@ import numpy as np
 
 from gambit_vision.labels import COLOR3, OCCUPANCY
 
+# target name -> (manifest column holding its integer labels, class names in index order)
 TARGETS = {"occupancy": ("y_occ", OCCUPANCY), "color3": ("y_color3", COLOR3)}
 
 
 # --------------------------------------------------------------------------- features
 def _gray(crop: np.ndarray) -> np.ndarray:
+    """Return the crop as a single-channel gray image (pass-through if already gray)."""
     import cv2
 
     return crop if crop.ndim == 2 else cv2.cvtColor(crop, cv2.COLOR_RGB2GRAY)
@@ -37,7 +56,7 @@ def hsv_histogram(crop: np.ndarray, bins: tuple[int, int, int] = (8, 4, 4)) -> n
     hsv = cv2.cvtColor(np.ascontiguousarray(crop, dtype=np.uint8), cv2.COLOR_RGB2HSV)
     hist = cv2.calcHist([hsv], [0, 1, 2], None, list(bins), [0, 180, 0, 256, 0, 256])
     hist = hist.ravel().astype(np.float32)
-    return hist / max(hist.sum(), 1.0)
+    return hist / max(hist.sum(), 1.0)              # normalize so crop size doesn't matter
 
 
 def edge_density(crop: np.ndarray, low: int = 50, high: int = 150, grid: int = 2) -> np.ndarray:
@@ -47,7 +66,8 @@ def edge_density(crop: np.ndarray, low: int = 50, high: int = 150, grid: int = 2
     import cv2
 
     edges = cv2.Canny(np.ascontiguousarray(_gray(crop), dtype=np.uint8), low, high) > 0
-    feats = [edges.mean()]
+    feats = [edges.mean()]                           # whole-crop edge fraction
+    # Per-cell fractions add coarse "where are the edges" info (piece body vs square border).
     h, w = edges.shape
     ys = np.linspace(0, h, grid + 1).astype(int)
     xs = np.linspace(0, w, grid + 1).astype(int)
@@ -92,17 +112,24 @@ def lbp_histogram(crop: np.ndarray, points: int = 8, radius: int = 1) -> np.ndar
                + gp[y0 + 1, x0] * fy * (1 - fx) + gp[y0 + 1, x0 + 1] * fy * fx)
         bits.append(val >= g - 1e-4)
     bits = np.stack(bits).astype(np.int32)                 # (points, h, w)
+    # Count 0/1 changes around the circle (roll wraps the last neighbour to the first).
     transitions = np.abs(bits - np.roll(bits, -1, axis=0)).sum(axis=0)
     codes = np.where(transitions <= 2, bits.sum(axis=0), points + 1)
     hist = np.bincount(codes.ravel(), minlength=points + 2).astype(np.float32)
     return hist / max(hist.sum(), 1.0)
 
 
+# Feature registry: names used in configs (baseline.features) -> function.
 FEATURES = {"hsv_hist": hsv_histogram, "edge_density": edge_density, "lbp": lbp_histogram}
 
 
 def extract_features(crops, features: list[str]) -> np.ndarray:
-    """Stack the named features for each crop -> (N, D) float32."""
+    """Stack the named features for each crop -> (N, D) float32.
+
+    `features` is the list from the config (e.g. ["hsv_hist", "edge_density", "lbp"]);
+    each crop's features are concatenated in that order into one row.
+    Raises ValueError for a feature name not in FEATURES.
+    """
     unknown = set(features) - set(FEATURES)
     if unknown:
         raise ValueError(f"unknown features {sorted(unknown)}; choose from {sorted(FEATURES)}")
@@ -144,15 +171,21 @@ class BaselineClassifier:
 
     def __init__(self, features: list[str], classifier: str = "svm",
                  targets: tuple[str, ...] = ("occupancy", "color3")):
+        """Store the settings; models are created later in fit().
+
+        features: feature names from FEATURES; classifier: a make_estimator kind;
+        targets: which coarse targets to train (keys of TARGETS).
+        """
         for t in targets:
             if t not in TARGETS:
                 raise ValueError(f"unknown target {t!r}; choose from {sorted(TARGETS)}")
         self.features = list(features)
         self.classifier = classifier
         self.targets = tuple(targets)
-        self.models: dict = {}
+        self.models: dict = {}                       # target name -> fitted sklearn pipeline
 
     def featurize(self, crops) -> np.ndarray:
+        """Compute this classifier's configured features for a list of crops -> (N, D)."""
         return extract_features(crops, self.features)
 
     def fit(self, crops, y: dict[str, np.ndarray]) -> "BaselineClassifier":
@@ -177,9 +210,11 @@ class BaselineClassifier:
         return out
 
     def predict(self, crops, target: str = "color3") -> np.ndarray:
+        """Hard class indices (N,) for one target, in labels.OCCUPANCY / COLOR3 order."""
         return self.models[target].predict(self.featurize(crops))
 
     def save(self, path: str | Path) -> None:
+        """Pickle the whole classifier (settings + fitted models) to `path`."""
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
         with open(path, "wb") as f:
@@ -187,6 +222,10 @@ class BaselineClassifier:
 
     @staticmethod
     def load(path: str | Path) -> "BaselineClassifier":
+        """Load a pickled BaselineClassifier; raises TypeError if the file holds something else.
+
+        Only load files you created: unpickling can run arbitrary code.
+        """
         with open(path, "rb") as f:
             obj = pickle.load(f)
         if not isinstance(obj, BaselineClassifier):
@@ -195,7 +234,11 @@ class BaselineClassifier:
 
 
 def evaluate_baseline(clf: BaselineClassifier, crops, y: dict[str, np.ndarray]) -> dict:
-    """Accuracy + confusion matrix (rows = true, cols = predicted) per target."""
+    """Accuracy + confusion matrix (rows = true, cols = predicted) per target.
+
+    Returns {target: {"accuracy", "n", "classes", "confusion_matrix"}}; accuracy is NaN
+    for an empty set rather than raising, so a run with no val data still reports.
+    """
     from sklearn.metrics import confusion_matrix
 
     X = clf.featurize(crops)  # features once, shared by all targets
@@ -224,6 +267,8 @@ def train_baseline(cfg, out_path: str | Path = "models/baseline/baseline.pkl") -
 
     from gambit_vision.dataset import read_crop, split_by_session
 
+    # Split by capture session, never by crop: crops from one session share lighting and
+    # camera pose, so mixing them across splits would inflate the val numbers.
     splits = split_by_session(cfg)
     train = splits["train"]
     if len(train) == 0:

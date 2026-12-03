@@ -8,6 +8,17 @@ legality verdict).
 Pipeline:
     probs --argmax--> labels --check_legality--> issues
     (optional) illegal? --repair--> most plausible legal labels nearby
+
+Role in the pipeline
+    The classifier judges each square independently, so its 64 guesses can add up
+    to an impossible board (two white kings, a pawn on rank 8, nine pawns). This
+    module is where board-level chess knowledge is applied: it flags impossible
+    positions and, optionally, repairs them by switching the fewest, least-confident
+    squares to their next most likely class. Its output (FEN + legality) is what
+    evaluation scores as "full-board accuracy" and what later stages consume.
+
+Work done (M4): legality rules with severities, the constrained repair search
+(kings -> back-rank pawns -> greedy), confidence flags, and assemble().
 """
 
 from __future__ import annotations
@@ -34,6 +45,8 @@ BACK_RANK_SQUARES = [sq for sq in chess.SQUARES if chess.square_rank(sq) in (0, 
 
 @dataclass
 class BoardPrediction:
+    """Everything known about one assembled board: the result plus how much to trust it."""
+
     fen: str                       # piece placement only (board_fen), e.g. "rnbqkbnr/pppppppp/8/..."
     labels: list[str]              # 64 labels, square-index order
     confidence: list[float]        # 64 probabilities of the output label (= max-prob unless repaired)
@@ -54,12 +67,14 @@ def _problems(board: chess.Board, turn: chess.Color | None = None) -> list[tuple
     out: list[tuple[str, int]] = []
     kings = {}
     for color, name in COLOR_NAMES.items():
+        # Rule: exactly one king per side.
         n_kings = len(board.pieces(chess.KING, color))
         if n_kings != 1:
             out.append((f"{name} has {n_kings} kings (expected 1)", abs(n_kings - 1)))
         else:
             kings[color] = board.king(color)
 
+        # Rule: at most 16 pieces per side, and per-type caps.
         total = sum(len(board.pieces(pt, color)) for pt in chess.PIECE_TYPES)
         if total > MAX_PER_COLOR:
             out.append((f"{name} has {total} pieces (max {MAX_PER_COLOR})", total - MAX_PER_COLOR))
@@ -78,6 +93,7 @@ def _problems(board: chess.Board, turn: chess.Color | None = None) -> list[tuple
             out.append((f"{name} has {extra} promoted pieces but only {missing_pawns} missing pawns",
                         extra - missing_pawns))
 
+    # Rule: pawns can never stand on rank 1 or 8 (they promote on arrival).
     back_ranks = chess.BB_RANK_1 | chess.BB_RANK_8
     for sq in chess.SquareSet(board.pawns & back_ranks):
         out.append((f"pawn on back rank at {chess.square_name(sq)}", 1))
@@ -111,6 +127,10 @@ def check_legality(board: chess.Board, turn: chess.Color | None = None) -> list[
 
 
 def _score(labels_idx: np.ndarray, turn: chess.Color | None) -> int:
+    """Total violation severity of a candidate labeling (0 = plausible board).
+
+    repair()'s greedy step uses this to test whether switching one square helps.
+    """
     board = labels_to_board([CLASSES[i] for i in labels_idx])
     return sum(sev for _, sev in _problems(board, turn))
 
@@ -146,7 +166,7 @@ def repair(
     if issues is not None and not issues:
         return probs.copy()
 
-    logp = np.log(probs + 1e-12)
+    logp = np.log(probs + 1e-12)                 # log-probabilities; epsilon avoids log(0)
     allowed = np.ones_like(probs, dtype=bool)
 
     def current() -> np.ndarray:
@@ -185,6 +205,7 @@ def repair(
             if options.size == 0:
                 continue  # forced square (a king) or nothing left to try
             nxt = options[np.argmax(probs[sq, options])]
+            # Cost = how much less likely the switched label is (in log-probability).
             cost = logp[sq, labels_idx[sq]] - logp[sq, nxt]
             trial = labels_idx.copy()
             trial[sq] = nxt
@@ -199,6 +220,7 @@ def repair(
     if score != 0:
         return None
 
+    # Zero out forbidden classes and renormalize so each row is a probability distribution again.
     out = np.where(allowed, probs, 0.0)
     out[np.arange(64), labels_idx] += 1e-12  # keep argmax well-defined if all mass was masked
     return out / out.sum(axis=1, keepdims=True)
@@ -227,7 +249,7 @@ def assemble(
     if probs.shape != (64, NUM_CLASSES):
         raise ValueError(f"expected probs of shape (64, {NUM_CLASSES}), got {probs.shape}")
 
-    idx = probs.argmax(axis=1)
+    idx = probs.argmax(axis=1)                   # most likely class per square
     issues = check_legality(labels_to_board([CLASSES[i] for i in idx]), turn)
     legal = not issues  # expected_board mismatch below is informative, not illegal
     repaired, changed = False, []

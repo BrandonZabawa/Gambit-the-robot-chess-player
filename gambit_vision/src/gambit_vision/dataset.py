@@ -1,11 +1,27 @@
 """M4: load square crops written by capture.py (see docs/contracts.md).
 
+Role in the pipeline
+    The data layer between capture and training. capture.py writes one folder per
+    capture session (crops + manifest.csv); this module reads those folders back
+    into pandas DataFrames, splits them into train/val/test by session, and wraps
+    them as a PyTorch Dataset for train.py.
+
+Sections
+    manifests       list_sessions, load_manifest, split_by_session, read_crop
+    torch           build_transforms (augmentation), SquareCropDataset, class_weights
+    board geometry  warp a camera image to a top-down board and cut 64 square crops
+    external data   ChessReD and chesscog-synthetic loaders, cached as ordinary sessions
+
 Also holds the shared board geometry (warp_board, crop_squares) used by capture.py and by
 the external-dataset loaders (ChessReD, chesscog synthetic).
 
 Layout: <crops_root>/<session_id>/manifest.csv plus squares/*.png.
 Splits are always by session_id, never by frame.
 torch is imported lazily so this module works without the `train` extra.
+
+Work done (M4): manifest contract and validation, session splits with an overlap
+check, augmentation pipeline, class weights, the shared warp/crop geometry, and
+loaders that convert two public datasets into the same session format.
 """
 
 from __future__ import annotations
@@ -27,6 +43,7 @@ from gambit_vision.labels import (
     labels_to_board,
 )
 
+# Columns every manifest.csv must have (one row per square crop). See docs/contracts.md.
 MANIFEST_COLUMNS = ("session_id", "game_id", "move_idx", "frame_id", "square", "label", "path", "fen")
 
 
@@ -57,7 +74,7 @@ def load_manifest(crops_root: str | Path, sessions: Iterable[str] | None = None)
         missing = set(MANIFEST_COLUMNS) - set(df.columns)
         if missing:
             raise ValueError(f"{mpath} missing columns {sorted(missing)}")
-        df["abs_path"] = [str(root / s / p) for p in df["path"]]
+        df["abs_path"] = [str(root / s / p) for p in df["path"]]   # manifest paths are session-relative
         frames.append(df)
     df = pd.concat(frames, ignore_index=True)
 
@@ -76,6 +93,8 @@ def split_by_session(cfg) -> dict[str, pd.DataFrame]:
     Empty session lists give empty DataFrames. Raises if a session is in two splits.
     """
     d = cfg.data
+    # Splitting by session (not by frame) keeps near-identical frames of one session out
+    # of both train and test, so test accuracy measures generalization to new conditions.
     splits = {"train": d.train_sessions or [], "val": d.val_sessions or [], "test": d.test_sessions or []}
     names = list(splits)
     for i, a in enumerate(names):
@@ -96,7 +115,7 @@ def read_crop(path: str | Path) -> np.ndarray:
     img = cv2.imread(str(path), cv2.IMREAD_COLOR)
     if img is None:
         raise FileNotFoundError(path)
-    return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+    return cv2.cvtColor(img, cv2.COLOR_BGR2RGB)   # OpenCV loads BGR; models expect RGB
 
 
 # --------------------------------------------------------------------------- torch
@@ -108,6 +127,7 @@ def build_transforms(cfg, train: bool):
     from torchvision import transforms as T
 
     h, w = cfg.cnn.input_size
+    # ImageNet mean/std: required when using ImageNet-pretrained weights, harmless otherwise.
     norm = T.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
     steps = [T.ToPILImage(), T.Resize((h, w))]
     if train:
@@ -131,6 +151,11 @@ def build_transforms(cfg, train: bool):
 
 
 def _torch_dataset_base():
+    """Return torch's Dataset base class, or plain `object` if torch is not installed.
+
+    Lets SquareCropDataset be defined at import time without making torch a hard
+    dependency of the whole package.
+    """
     try:
         from torch.utils.data import Dataset
     except ImportError:  # module must import without torch
@@ -145,14 +170,17 @@ class SquareCropDataset(_torch_dataset_base()):
     """
 
     def __init__(self, df: pd.DataFrame, transform=None, target: str = "y"):
+        """Keep only the crop paths and integer targets; images are read lazily per item."""
         self.paths = df["abs_path"].tolist()
         self.targets = df[target].astype(int).tolist()
         self.transform = transform
 
     def __len__(self) -> int:
+        """Number of crops."""
         return len(self.paths)
 
     def __getitem__(self, i: int):
+        """Read crop i from disk, apply the transform, return (image, class index)."""
         img = read_crop(self.paths[i])
         if self.transform is not None:
             img = self.transform(img)
@@ -167,6 +195,8 @@ def class_weights(df: pd.DataFrame) -> np.ndarray:
     counts = np.bincount(df["y"].to_numpy(dtype=int), minlength=len(CLASSES)).astype(float)
     w = np.zeros_like(counts)
     nz = counts > 0
+    # weight_c = N / (K * n_c): a class seen half as often counts twice as much; the
+    # weights average to 1 over present classes, so the loss scale stays comparable.
     w[nz] = counts.sum() / (nz.sum() * counts[nz])
     return w
 
@@ -231,6 +261,7 @@ def load_crop_geometry(camera_yaml: str | Path | None = None) -> CropGeometry:
 def board_corner_targets(geom: CropGeometry) -> np.ndarray:
     """Where a1, h1, h8, a8 land in the warped image, (4, 2) float32 (x, y)."""
     m, b = geom.margin_px, 8 * geom.square_px
+    # Image y grows downward, so rank 1 (a1, h1) sits at the bottom: y = m + b.
     return np.float32([[m, m + b], [m + b, m + b], [m + b, m], [m, m]])
 
 
@@ -282,6 +313,7 @@ def crop_squares(warped: np.ndarray, geom: CropGeometry | None = None) -> list[n
     import cv2
 
     geom = geom or CropGeometry()
+    # Pad by the largest overhang so edge squares' crops never index outside the array.
     pad = int(np.ceil(max(geom.widen, geom.extend_up) * geom.square_px)) + 1
     padded = cv2.copyMakeBorder(warped, pad, pad, pad, pad, cv2.BORDER_CONSTANT, value=0)
     out = []
@@ -298,7 +330,7 @@ def sort_corner_points(points) -> np.ndarray:
     Same rule as chesscog: two smallest y are the top pair, each pair sorted by x.
     """
     pts = np.asarray(points, dtype=np.float32).reshape(4, 2)
-    pts = pts[np.argsort(pts[:, 1], kind="stable")]
+    pts = pts[np.argsort(pts[:, 1], kind="stable")]       # sort by y: first two are the top
     top = pts[:2][np.argsort(pts[:2, 0], kind="stable")]
     bottom = pts[2:][np.argsort(pts[2:, 0], kind="stable")[::-1]]
     return np.concatenate([top, bottom])  # TL, TR, BR, BL
@@ -409,6 +441,7 @@ def _pick_orientation(points, pieces: list[tuple[str, list[float]]], geom: CropG
     options = corner_orientations(points)
     if not pieces:
         return options[0]
+    # A piece's "foot": horizontally centered, 90% of the way down its bounding box.
     feet = np.float32([[x + w / 2, y + 0.9 * h] for _, (x, y, w, h) in pieces]).reshape(-1, 1, 2)
     want = np.array([chess.parse_square(sq) for sq, _ in pieces])
     best, best_hits = options[0], -1
@@ -459,7 +492,7 @@ def load_chessred(root: str | Path, split: str = "train", cache_dir: str | Path 
     geom = geom or load_crop_geometry()
     cache = Path(cache_dir) if cache_dir is not None else root / "gambit_crops" / split
     sessions = _cached_sessions(cache)
-    if sessions is not None:
+    if sessions is not None:                     # already converted on an earlier run
         return load_manifest(cache, sessions)
 
     with open(root / "annotations.json") as f:
@@ -512,7 +545,7 @@ def load_chessred(root: str | Path, split: str = "train", cache_dir: str | Path 
         raise ValueError(f"no ChessReD images with corner annotations in split {split!r}")
     for session, frames in frames_by_session.items():
         _write_session(cache, session, frames, geom)
-    (cache / "DONE").write_text(f"{n} images\n")
+    (cache / "DONE").write_text(f"{n} images\n")   # written last: marks the cache complete
     return load_manifest(cache, sorted(frames_by_session))
 
 
@@ -550,6 +583,7 @@ def load_chesscog_synthetic(root: str | Path, split: str = "train", cache_dir: s
         bgr = cv2.imread(str(j.with_suffix(".png")), cv2.IMREAD_COLOR)
         if bgr is None:
             raise FileNotFoundError(j.with_suffix(".png"))
+        # The FEN may be placement-only; add a dummy side-to-move etc. so python-chess accepts it.
         board = chess.Board(meta["fen"]) if " " in meta["fen"] else chess.Board(meta["fen"] + " w - - 0 1")
         options = corner_orientations(meta["corners"])
         corners = options[0] if meta.get("white_turn", True) else options[2]

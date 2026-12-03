@@ -31,6 +31,7 @@ def write_fake_session(root, session, n=26, seed=0):
 
 
 def tiny_cfg(tmp_path, epochs=1):
+    """Minimal training config: random init, tiny input size, CPU-friendly settings."""
     return SimpleNamespace(
         data=SimpleNamespace(crops_root=str(tmp_path / "crops"), train_sessions=["s01"],
                              val_sessions=["s02"], test_sessions=[],
@@ -42,6 +43,7 @@ def tiny_cfg(tmp_path, epochs=1):
 
 
 def test_make_optimizer_backbone_lr():
+    """The optimizer has a head group at lr and a backbone group at lr * 0.1, covering every parameter."""
     cfg = tiny_cfg(Path("."))
     model = train.build_model(cfg)
     opt = train.make_optimizer(model, cfg)
@@ -51,6 +53,7 @@ def test_make_optimizer_backbone_lr():
 
 
 def test_train_cnn_smoke(tmp_path):
+    """Two epochs of training write best/last checkpoints, config, history and val confusion; the loaded model predicts valid probabilities."""
     torch.manual_seed(0)
     write_fake_session(tmp_path / "crops", "s01", seed=0)
     write_fake_session(tmp_path / "crops", "s02", n=13, seed=1)
@@ -79,6 +82,7 @@ def test_train_cnn_with_pretraining(tmp_path, monkeypatch):
     calls = []
 
     def fake_external(cfg, which, split="train", **kw):
+        """Stand-in for dataset.load_external: records the call and serves a local fake session."""
         calls.append((which, split))
         if split != "train":
             raise FileNotFoundError(split)  # no val split -> pretraining picks best by train acc

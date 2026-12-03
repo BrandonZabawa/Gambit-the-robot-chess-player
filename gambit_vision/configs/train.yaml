@@ -1,35 +1,37 @@
 # Shared config for M4 board state recognition (training + evaluation). Paths relative to gambit_vision/.
+# Read by config.load_config; used by `gambit-vision train-baseline | train-cnn | evaluate`.
+# configs/class_reference.yaml is the same layout filled in for the simulated reference run.
 data:
-  crops_root: data/crops
+  crops_root: data/crops    # one folder per capture session (manifest.csv + squares/), written by capture.py
   # Split by capture session; never put frames of one session in two splits.
   train_sessions: []     # e.g. [s01_daylight, s02_lamp]
   val_sessions: []
   test_sessions: []      # held-out positions for full-board accuracy
-  external:
+  external:                # optional public datasets, converted to sessions by dataset.py
     chessred_root: data/external/chessred      # pretraining / outside reference
     synthetic_root: data/external/chesscog_synth
 
-baseline:
+baseline:                  # baseline.py: hand-crafted features + scikit-learn, coarse targets only
   features: [hsv_hist, edge_density, lbp]      # TODO M4: confirm feature set
   classifier: svm                              # svm | random_forest | logistic
   targets: [occupancy, color3]
 
-cnn:
+cnn:                       # train.py: ResNet-18 fine-tuned on the 13 square classes
   arch: resnet18
-  pretrained: true
+  pretrained: true              # ImageNet weights (needs download access; false = random init)
   num_classes: 13
   input_size: [200, 100]        # h, w (matches crop size in docs/contracts.md)
   epochs: 20
   batch_size: 64
-  lr: 0.001
-  freeze_backbone_epochs: 2
+  lr: 0.001                     # head learning rate; backbone uses lr * backbone_lr_mult (default 0.1)
+  freeze_backbone_epochs: 2     # train only the new head for the first N epochs
   augment: {color_jitter: 0.3, rotation_deg: 5, translate: 0.05}
   pretrain_on: null             # null | chessred | synthetic
-  out_dir: models/resnet18
+  out_dir: models/resnet18      # checkpoints, history and TensorBoard logs go to <out_dir>/<run_name>/
 
-assembly:
-  low_confidence_threshold: 0.6
+assembly:                  # board_assembly.py
+  low_confidence_threshold: 0.6 # squares whose top probability is below this are flagged
 
-eval:
+eval:                      # evaluate.py writes results/<run_name>/ (metrics.json, plots, CSVs)
   run_name: default
   results_dir: results
