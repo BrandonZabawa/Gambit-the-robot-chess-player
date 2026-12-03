@@ -1,16 +1,157 @@
-# Gambit: The Robot Chess Teacher
+# Gambit: work in progress
 
-> **Status:** Mark-I in active development. The vision package is a skeleton: signatures, docstrings, data contracts and tests, with the function bodies left to write (the tests are the acceptance checks). A finished reference for the class pieces lives on branch `claude/class-reference-solution`, used only to check work afterwards. Not yet a finished chess player.
+Gambit is a robot arm that plays chess against you, watches how you play, and physically points out the mistake you keep repeating.
+
+The original design was a multi-year product with custom hardware, several games, voice coaching and a learned teaching policy. The current scope is one complete loop (see, think, act, teach, learn) that can be finished and measured. The rest stays listed as future work.
+
+> **Note to self (for future stable releases).** This README is the running record of what is done, what is being built and what was deliberately postponed. Statuses below are set from evidence in the repository only (code, tests, measured results); anything not measured yet is TBD. Update a tier's status only when its code is merged and its measure has a number.
 >
-> **Plan:** deliverable IDs, status, timeline and decisions live in [docs/ROADMAP.md](docs/ROADMAP.md). Gazebo setup: [docs/gazebo.md](docs/gazebo.md).
-
-Gambit is an SO-ARM101 robot arm that plays physical chess against a human and adapts to that player's habits in order to teach them. The long-term goal is a platform that teaches complex board games by playing them, not by lecturing about them.
+> **Branches.** `main` holds my own code: the vision package is a skeleton (signatures, docstrings, data contracts and tests, with the bodies left to write; the tests are the acceptance checks). `claude/class-reference-solution` holds a finished, commented reference of the vision pieces plus the CAP 5415 report and results, used to check work afterwards. `claude/gambit-full-design-notebooks` is a notebook practice branch (do not merge).
+>
+> **Other docs:** the older deliverable plan and timeline are in [docs/ROADMAP.md](docs/ROADMAP.md) (not yet reconciled with this scope, see [Conflicts](#conflicts-between-this-plan-and-the-repository)). Gazebo setup: [docs/gazebo.md](docs/gazebo.md).
 
 <!-- TODO: add demo video or GIF here -->
 
 ---
 
-## Why Gambit
+## Current scope
+
+**First slice:** See, plus one simulated pick and place of a single move.
+Status: In progress. See works end to end in simulation on the reference branch; the pick and place has not started.
+
+Status key: **Done** = code merged and measured. **In progress** = some parts exist (evidence given). **Planned** = no code yet.
+
+### Tier 1: See (camera frame to board state)
+Status: **In progress**
+
+Evidence: implemented, tested and measured on simulated images on branch `claude/class-reference-solution` (`gambit_vision/`, results in `gambit_vision/docs/reference_results/`). On `main` the same modules are skeletons with tests, to be rewritten. No real-camera results yet.
+
+| Item | Status | Evidence / note |
+|---|---|---|
+| Camera calibration and board homography (image pixels to board squares) | In progress | ChArUco calibration and ArUco homography done in simulation (reprojection 0.128 px, square centers within 0.76 px). Real camera: TBD |
+| Board corner detection | In progress | Corners come from four ArUco markers outside the board corners (fiducials, not learned detection). Simulation only |
+| Piece detection with You Only Look Once (YOLO): piece type and color | Planned | Not started (`configs/yolo_data.yaml` is empty). The current code classifies 64 square crops with a ResNet-18 instead; see Conflicts |
+| Square occupancy and Forsyth-Edwards Notation board state | In progress | 13-class square classifier + legality check and repair produce a FEN. Simulation only |
+| Move inference from two consecutive frames | In progress | Implemented as previous known board + one stable frame, scored over all legal moves; see Conflicts. Simulation only |
+| Handling occlusion by the player's hand | In progress | Stable-frame detector waits for the hand to leave and has a hand-present heuristic. Tested on a simulated hand only |
+| Measure: detection accuracy, move-inference accuracy | In progress | Measured in simulation (see Results). Real board: TBD |
+
+Known issue found during evaluation: the square crops extend toward the camera (`gambit_vision/configs/camera.yaml`, `crop.extend_up`), but with the camera behind black the pieces lean the other way in the warped image, so the tops of knights, bishops and queens fall outside the crop. Fix before the next training run.
+
+### Tier 2: Think (what to play)
+Status: **Planned**
+- Legal move generation and validation (python-chess is already used inside `gambit_vision` for legality checks and move inference; no engine-side code yet)
+- Universal Chess Interface engine protocol
+- Maia human-like move model, one level
+- Elo rating as a description of player strength
+
+Evidence: `gambit_game/src/gambit_game/engine.py` and the rest of `gambit_game/` are empty files.
+
+### Tier 3: Act (the arm plays the move, in simulation)
+Status: **In progress**
+
+| Item | Status | Evidence / note |
+|---|---|---|
+| SO-ARM101 Unified Robot Description Format model | Done | `gambit_description/urdf/so101.urdf.xacro` with ros2_control; spawns in Gazebo (`docs/gazebo.md`, tested headless 2026-11-18) |
+| Simulated board and pieces | Done | `gambit_bringup/world/chess_world.sdf`, board with ArUco markers, 12 piece models, camera; controllers activate and a joint trajectory reaches its goal (`docs/gazebo.md`) |
+| Inverse kinematics and motion planning | Planned | `gambit_arm/src/gambit_arm/kinematics.py` is empty |
+| Staged pick and place: approach, grasp, lift, place (MoveIt Task Constructor style) | Planned | `gambit_arm/src/gambit_arm/pick_place.py` is empty |
+| Grasp pose computed from a board square | Planned | `gambit_arm/src/gambit_arm/square_map.py` is empty (square-center formula is documented in `docs/gazebo.md`) |
+| Captures and collision avoidance with neighboring pieces | Planned | |
+| Behavior tree retry on failure | Planned | |
+| Measure: placement error in millimeters, pick-and-place success rate | Planned | TBD |
+
+### Tier 4: Teach
+Status: **Planned**
+- Per-game move logging (`gambit_game/src/gambit_game/logger.py` is empty)
+- One rule-based habit detector (such as leaving a piece undefended)
+- One arm reaction: point at the square or replay the move
+- This is a rule-based demonstration, not a learned teaching policy
+
+### Tier 5: Learn (teacher-student imitation learning)
+Status: **Planned**
+- Teacher: scripted or planner-based pick and place using exact simulator poses
+- Student: behavior cloning, state-based first, image-based later
+- Dataset Aggregation (DAgger): run the student, teacher relabels, aggregate, retrain
+- Covariate shift: why a student trained only on teacher data drifts
+- Measure: student versus teacher success rate and placement error
+- The teacher supplies the headline number; the student is a comparison
+
+### Show (updated as tiers finish)
+Status: **Planned**
+- Demo video
+- README with architecture diagram
+
+---
+
+## Results
+
+Simulated numbers come from the reference pipeline (`claude/class-reference-solution`, `gambit_vision/scripts/run_class_pipeline.py`) on images from an OpenCV renderer of the Gazebo camera, tested on a held-out session. They are not real-board results.
+
+| Measure | Result |
+|---|---|
+| Piece detection accuracy | Simulation: 93.5% per-square accuracy (13-class ResNet-18 square classifier, not YOLO); 3.7% of whole boards exact, 28.0% after legality repair. Real board: TBD |
+| Move-inference accuracy | Simulation: 98.9% (94 of 95 moves; castling 2/2, en passant 1/1, promotion 0/1). Real board: TBD |
+| Board localization (added) | Simulation: calibration reprojection error 0.128 px; square centers within 0.76 px (19 of 20 frames had all markers). Real camera: TBD |
+| Placement error (millimeters) | TBD |
+| Pick-and-place success rate | TBD |
+| Student versus teacher success rate | TBD |
+
+Full write-up: `gambit_vision/docs/report/report.pdf` on the reference branch.
+
+---
+
+## Original design versus current scope
+
+| Area | Original design | Current scope | Status |
+|---|---|---|---|
+| Games | Chess, Shogi, Othello, other board games | Chess only | Future |
+| Playing strength | 1700 to 1800 Elo, stretch near 2500 | One Maia level, no strength target | Future |
+| Arm hardware | Two custom DUM-E style arms, Mark 0 to Mark 5 | SO-ARM101 in simulation | Future |
+| Board and compute | Custom chessboard, Jetson Orin | Simulated board, laptop | Future |
+| Embedded depth | Real-time operating system, custom firmware, add-on boards | Not included | Future |
+| Real hardware | Staged real-arm ports, real board with ChoCo or ArUco markers | Simulation only (short real-arm clip if hardware is ready) | Future |
+| Perception | Position logging, segmentation, autoencoders, vision transformers | Piece detection and move inference | Simplified |
+| Manipulation learning | Action Chunking Transformer, diffusion policy, leader and follower arms, vision-language-action fine-tuning, foundation model comparison, timed pick and place | Teacher-student with DAgger | Simplified |
+| Teaching | Per-player model, reaction vocabulary, learned policy, simulated-player test frameworks | One habit detector, one reaction | Simplified |
+| Player sensing | Hesitation, hovering, first piece touched | Not included | Future |
+| Player progress | Stat grid of strengths and weaknesses | Not included | Future |
+| Timed play | Moves under time limits | Not included | Future |
+| Voice and language | Spoken coaching, accessibility voice control, multiple languages, language teaching | Not included | Future |
+| Fetch and tidy | Voice fetch and tidy on the same arm | Not included | Future |
+| Industrial cell | Programmable logic controller supervisor over Modbus TCP, hardwired emergency stop, door interlocks, protection test bench | Not included | Future |
+| Human interface | Virtual reality headset and glove control | Not included | Future |
+| Product | Remote play, product readiness, contributor program, public write-up | Not included | Future |
+| Documentation | Wiki with rule book, sources, concept contents, backlinks | README with diagram | Future |
+
+**Unchanged:** GNU General Public License, and the goal of making players aware of their habits while respecting their own style.
+
+Items from the previous README that the table does not list, kept here as future work: point clouds from an RGB-D camera for placement checks (was Mark-I Phase 3), demonstration feedback (physically replaying positions), and replacing the SO-ARM101 with a more rigid custom arm if measurements show it cannot meet accuracy targets.
+
+## Why it was scaled down
+- The original design stacked perception, manipulation, learning, hardware and product work, so no single part could be finished or measured.
+- One closed loop with measured numbers is stronger evidence than many unfinished parts.
+- Each future item is its own project that can be added on top of this loop.
+
+---
+
+## Conflicts between this plan and the repository
+
+Flagged while merging the plan; none of these are resolved yet.
+
+1. **YOLO versus square classification.** Tier 1 plans piece detection with YOLO. The implemented and measured code (reference branch, and the skeleton on `main`) crops all 64 squares and classifies each with a ResNet-18 (13 classes), then applies chess-legality repair. `configs/yolo_data.yaml` exists but is empty. Decide whether YOLO replaces the square classifier or is compared against it.
+2. **Move inference input.** The plan says "from two consecutive frames". The code compares frames only to decide *when* the board is still again; the move itself is inferred from the previously known board plus one stable frame, by scoring every legal move.
+3. **Simulator used for the vision results.** The vision numbers come from an OpenCV renderer (`sim.py` on the reference branch) that copies the Gazebo camera geometry, not from Gazebo itself. The Gazebo world exists and was tested, but is not wired to the vision code yet.
+4. **Status depends on the branch.** Tier 1 code is complete only on `claude/class-reference-solution`; on `main` it is stubs by design, until I rewrite it.
+5. **Strength targets.** The plan has "one Maia level, no strength target". The milestone list below (kept from the previous README) still says "rating-targeted play at around 1700 Elo" and a 2500 stretch; these now belong to the original design.
+6. **Real hardware.** The plan is simulation only; the previous Mark-I scope and milestones describe a physical board and real arm (leader and follower arms are in hand). Real-hardware items are future work.
+7. **Roadmap.** `docs/ROADMAP.md` still uses the master-doc numbering (M1-M10, A1-A10, Recruiter core) and its own timeline (MVP by mid-January, hard cap September 2027). It has not been mapped onto Tiers 1-5.
+8. **Teaching.** The "Why Gambit" section describes adaptive play aimed at the player's weaknesses ("constructive smurfing"); the current Tier 4 is one rule-based habit detector and one reaction. Adaptive play is original-design scope.
+9. **Crop geometry bug.** Not a plan conflict, but it affects the Tier 1 numbers: `camera.yaml` crops extend toward the camera, the wrong way for a camera behind black (see Tier 1).
+
+---
+
+## Why Gambit (original vision)
 
 Most chess platforms adjust a player's rating from game results alone. A player who has been away from the game keeps their chess intuition, but their habits get sloppier and their pattern recognition gets weaker. Losing games because of that rust says little about their real understanding.
 
@@ -28,47 +169,25 @@ Design goals:
 
 Open design question: should Gambit tell players it is adjusting its strength, and when? Decide before any user testing.
 
----
+### How Gambit addresses these problems
 
-## How Gambit addresses these problems
-
-This table describes the planned approach. Nothing here is validated yet, and each row will get its own design decision page in the Wiki.
+This table describes the planned approach. Nothing here is validated yet.
 
 | Problem | How Gambit addresses it | Status |
 |---|---|---|
-| Ratings reflect results, not habits | Analyze each of the player's moves with an engine (move quality, missed tactics, recurring patterns) to estimate habits and current level | Planned |
-| Returning players are punished for rust | Match strength to the player's current habits instead of an old rating, and keep games close | Planned |
-| The player model can be wrong | Track confidence, fall back to solid strength-limited play when unsure, and test against players who differ from their history | Planned |
-| A budget arm is imprecise | Measure repeatability first, then use camera correction, grasp verification, and automatic retry. Compare scripted motion with a learned policy | Planned |
-| The engine's board and the physical board can disagree | The camera is the source of truth. Infer the human's move from the changed squares and the legal moves, and ask the human when unsure | Planned |
-| Learning by doing beats lecturing | Gambit plays and physically demonstrates corrections instead of explaining theory | Later phase |
+| Ratings reflect results, not habits | Analyze each of the player's moves with an engine (move quality, missed tactics, recurring patterns) to estimate habits and current level | Planned (beyond current scope) |
+| Returning players are punished for rust | Match strength to the player's current habits instead of an old rating, and keep games close | Planned (beyond current scope) |
+| The player model can be wrong | Track confidence, fall back to solid strength-limited play when unsure, and test against players who differ from their history | Planned (beyond current scope) |
+| A budget arm is imprecise | Measure repeatability first, then use camera correction, grasp verification, and automatic retry. Compare scripted motion with a learned policy | Planned (Tiers 3 and 5) |
+| The engine's board and the physical board can disagree | The camera is the source of truth. Infer the human's move from the changed squares and the legal moves, and ask the human when unsure | In progress (Tier 1, simulation) |
+| Learning by doing beats lecturing | Gambit plays and physically demonstrates corrections instead of explaining theory | Planned (Tier 4, one reaction) |
 | Hidden strength changes may feel patronizing | Decide whether and when to disclose before user testing | Open question |
 
 ---
 
-## Scope
+## Original-design milestones (targets for future stable releases)
 
-### Mark-I (current)
-
-- Standard pick-and-place actions on a physical chessboard with an SO-ARM101.
-- Camera-based board and piece recognition.
-- A chess engine that plays at a chosen strength: Stockfish for analysis and ground truth, Maia for human-like play at a target rating.
-- Habit detection during play. Adapting to the player (teaching) is the first stretch goal: when the player model is uncertain, fall back to solid, strength-limited play.
-- Later in Mark-I (Phase 3): point clouds from an RGB-D camera for placement checks, hand detection, recovery and collision-aware planning.
-
-### Later phases
-
-- **Shogi.** A bigger jump for the arm than for the engine: pieces are flat wedges of one color, so vision must read orientation, and captured pieces return to play, so the arm needs a piece stand and must place pieces onto the board ("drops").
-- **Other complex board games.**
-- **Demonstration feedback:** physically replaying positions to show players how to correct a habit.
-- **Optional voice interaction.** Not committed. The project favors learning by doing over talking.
-- **Custom-built robot.** Possible replacement of the SO-ARM101 with a more rigid, more repeatable arm if measurements show the budget arm cannot meet the accuracy targets.
-
----
-
-## Milestones
-
-Targets marked *(proposed)* are placeholders to confirm or change after measurements exist. The deliverable IDs (M1-M10, A1-A10), their status and dates are tracked in [docs/ROADMAP.md](docs/ROADMAP.md); this list is the outcome view.
+Kept from the previous plan as targets beyond the current scope. Targets marked *(proposed)* are placeholders to confirm or change after measurements exist.
 
 ### Hardware and execution
 
@@ -84,7 +203,7 @@ Targets marked *(proposed)* are placeholders to confirm or change after measurem
 
 ### Perception and rules
 
-- [ ] Identify the board state from the camera
+- [ ] Identify the board state from the camera (simulation only so far, see Tier 1)
 - [ ] Verify physical placement: piece centered on its square within tolerance
 - [ ] Verify rule legality: the move is legal chess (checked separately from placement)
 - [ ] Detect mismatches between the physical board and the engine's expected board, and recover
@@ -94,7 +213,7 @@ Targets marked *(proposed)* are placeholders to confirm or change after measurem
 - [ ] Estimate player habits from game history
 - [ ] Fallback behavior: when the player model is uncertain, or the player departs sharply from their history, play solid strength-limited moves instead of exploiting a habit
 - [ ] Out-of-distribution testing: measure how the player model behaves against stand-in players whose style differs from their history, and against players much stronger or weaker than estimated
-- [ ] Rating-targeted play at around 1700 Elo *(current target)*
+- [ ] Rating-targeted play at around 1700 Elo *(original design; current scope has no strength target)*
 - [ ] Balanced outcomes: define the metric (for example, the share of games drawn or decided narrowly) and a target over a fixed number of games. Initial aspiration: 95 to 99 percent for typical play at the estimated rating (an aspiration, not a guarantee)
 - [ ] Stretch: adapt to players near Grandmaster level (2500 Elo and above)
 
@@ -104,13 +223,13 @@ Targets marked *(proposed)* are placeholders to confirm or change after measurem
 
 | Component | Status |
 |---|---|
-| SO-ARM101 leader and follower arms | In hand |
+| SO-ARM101 leader and follower arms | In hand (current scope uses the arm in simulation) |
 | Waveshare Bus Servo Adapter (A) | In hand, one per arm |
-| Camera (overhead, rigidly mounted) | TBD; an RGB-D model (e.g. RealSense D405) keeps the Phase 3 point-cloud option open |
+| Camera (overhead, rigidly mounted) | TBD; an RGB-D model (e.g. RealSense D405) keeps the point-cloud option open |
 | Lighting (diffuse, constant) | TBD |
 | Chessboard and pieces (weighted, uniform) | TBD |
-| Laptop or Jetson Orin for training and inference | TBD |
-| STM32 board for the real-time layer | Optional, planned |
+| Laptop or Jetson Orin for training and inference | Laptop for current scope; Jetson Orin is future |
+| STM32 board for the real-time layer | Future |
 
 Notes:
 
@@ -127,12 +246,12 @@ Notes:
 | Arm control and teleoperation | LeRobot for bring-up, then ROS 2 nodes driving the servos through `ros2_control` |
 | Simulation | Gazebo + ROS 2 (world, board, pieces, camera, arm controllers; see `docs/gazebo.md`) |
 | Debugging and visualization | rosbag2 recordings viewed in Foxglove (images, 3D/TF, plots), shared with the Storm team's tooling |
-| Vision | OpenCV (ChArUco calibration, ArUco, homography) and PyTorch (ResNet-18, 13 square classes), python-chess legality checks (`gambit_vision/`) |
+| Vision | OpenCV (ChArUco calibration, ArUco, homography) and PyTorch (ResNet-18, 13 square classes), python-chess legality checks (`gambit_vision/`). Tier 1 also plans YOLO (see Conflicts) |
 | Chess engine | Stockfish (analysis, centipawn loss) and Maia (human-like play) over UCI via python-chess. Check both licenses |
-| Training | Google Colab GPU now; imitation learning (ACT) with LeRobot later; Jetson Orin for edge inference |
+| Training | Google Colab GPU now; teacher-student imitation learning with DAgger (Tier 5); ACT and Jetson Orin inference are future |
 | Real-time / firmware | Low-level C firmware depth goes to Project Storm, not Gambit |
 
-Development order: simulation first, then the real arm one step behind. Python until it works, C++ only where timing or the resume needs it.
+Development order: simulation first, then the real arm one step behind. Python until it works, C++ only where timing needs it.
 
 ---
 
@@ -142,6 +261,8 @@ Development order: simulation first, then the real arm one step behind. Python u
 - Chess pieces are small and close together, so a small placement error can knock a neighbor.
 - The engine's board state can diverge from the physical board if a piece lands badly or falls. The camera must be the source of truth after every move.
 - Special moves need their own sequences: captures, castling, en passant, and promotion.
+- Vision results so far are on simulated images with simple cylinder pieces; real pieces and lighting will lower them.
+- Square crops currently extend the wrong way for a camera behind black (see Tier 1).
 
 ---
 
@@ -154,26 +275,17 @@ Development order: simulation first, then the real arm one step behind. Python u
 
 ---
 
-## Documentation and design decisions
+## Documentation
 
-A project Wiki is planned. It will explain why Gambit is built the way it is and how each piece of code works, from Mark-I through to the final version.
+Current scope: this README (architecture diagram planned under Show). The Wiki (design decision pages, code walkthroughs, measurements and test logs, glossary) is future work.
 
 <!-- TODO: add the Wiki link once it exists -->
 
-Planned Wiki contents:
-
-- **Design decision pages:** one per decision, covering the problem, the options considered, the choice made, and the consequences. Decisions that change are marked as superseded, not deleted.
-- **Code walkthroughs:** for each version, how each module is written and why (arm control, perception, chess engine and player model, game manager, STM32 firmware).
-- **Measurements and test logs:** repeatability, placement success rates, calibration results, and game statistics.
-- **Glossary:** the chess, robotics, and rating terms used in the project.
-
 | Version | Scope | Status |
 |---|---|---|
-| Mark-I | Chess on the SO-ARM101, proof of concept | In progress |
-| Later versions | To be defined as Mark-I measurements come in | Not started |
-| Final version | Custom-built robot for chess, Shogi, and other complex board games | Not started |
-
-Until the Wiki exists, this README describes the project and `docs/ROADMAP.md` holds the plan.
+| Current loop | Tiers 1-5 above, in simulation | In progress (Tier 1, Tier 3) |
+| Later versions | Items from "Original design versus current scope" | Future |
+| Final version | Custom-built robot for chess, Shogi, and other complex board games | Future |
 
 ---
 
@@ -188,13 +300,15 @@ Until the Wiki exists, this README describes the project and `docs/ROADMAP.md` h
 | 2026-11-13 | Master deliverables doc becomes the single source of truth (M1-M10, A1-A10, Recruiter core). |
 | 2026-11-18 | Gazebo world, board, pieces, camera and arm controllers tested headless (`docs/gazebo.md`). |
 | 2026-11-26 | Vision package set up; M4 classifiers, board assembly and evaluation, and M5 move detection implemented with tests (PRs #1, #2). |
-| 2026-12-02 | AI-written vision implementations removed from `main` (tests and contracts kept); class reference solution moved to `claude/class-reference-solution`. Two weeks of fundamentals and architecture breakdown before rebuilding. |
 | 2026-12-01 | Roadmap updated: class report only, MVP by mid-January, Recruiter core by ~July 2027, hard cap Sep 2027 (`docs/ROADMAP.md`). Repo cleaned up. |
+| 2026-12-02 | AI-written vision implementations removed from `main` (tests and contracts kept); class reference solution moved to `claude/class-reference-solution`. Two weeks of fundamentals and architecture breakdown before rebuilding. |
+| 2026-12-03 | Reference vision code fully commented; CAP 5415 report written (reference branch). README rewritten around the scaled-down scope (Tiers 1-5) with evidence-based statuses and flagged conflicts. |
 
 ---
 
 ## Open questions
 
+- YOLO detection or square classification for Tier 1, or both compared?
 - What placement tolerance does a chess square actually require, and does the SO-ARM101 meet it?
 - Which board size fits the arm's reach?
 - How will player habits be measured, and from how many games?
@@ -227,7 +341,7 @@ Until the Wiki exists, this README describes the project and `docs/ROADMAP.md` h
     - matplotlib
 - TensorBoard
 - Typer, YAML config files
-- Pyserial (Sevo bus)
+- Pyserial (Servo bus)
 - ROS2
     - rclpy & cv_bridge
     - rclcpp
@@ -245,26 +359,17 @@ Until the Wiki exists, this README describes the project and `docs/ROADMAP.md` h
 - POSIX serial (termios) -> Servo Bus
 - pybind11
 
-
-## Current plan
-
-Full version with dates, scenarios and cut rules: [docs/ROADMAP.md](docs/ROADMAP.md).
-
-- **Now (Dec 1-4):** class track in Gazebo. M4 capture as a sim data generator, train the CNN, evaluate, M5 on replayed games, M3 calibration in sim, then the written report.
-- **Winter break (~30 h/week):** arm bring-up, hand-eye calibration, pick-and-place, real-board vision. Mark-I MVP close or done by mid-January.
-- **Spring 2027 (one dedicated day/week):** finish the MVP, ROS 2 real-time servo control, safety, logging, demo video, minimal teaching with Maia. Checkpoint in early March.
-- **Summer 2027 (~30 h/week):** ACT, public LeRobot dataset and benchmark, MoveIt 2, Orin int8 or SmolVLA.
-- **Target:** Recruiter core around July 2027; hard cap September 2027.
+---
 
 ## Repository layout
 
 | Folder | What it is | Status |
 |---|---|---|
-| `gambit_vision/` | Python package: calibration, capture, baseline, ResNet-18, board assembly, evaluation, chesscog comparison, move detection | Skeleton + tests; reference on `claude/class-reference-solution` |
+| `gambit_vision/` | Python package: calibration, capture, baseline, ResNet-18, board assembly, evaluation, chesscog comparison, move detection | Skeleton + tests on `main`; implemented, commented and measured on `claude/class-reference-solution` |
 | `gambit_bringup/` | Gazebo world, models (board, pieces, camera, ArUco markers), configs (`board.yaml` is the source of truth for geometry) | World tested; some configs still empty |
 | `gambit_description/` | SO-ARM101 URDF and meshes | Done |
 | `gambit_arm/`, `gambit_game/`, `gambit_sim/` | Arm control, game loop, simulation tools | Placeholders (empty files) |
-| `docs/` | `ROADMAP.md` (plan), `gazebo.md` (sim setup) | |
+| `docs/` | `ROADMAP.md` (older plan), `gazebo.md` (sim setup) | |
 
 Run the vision tests:
 
@@ -273,7 +378,7 @@ pip install -e "gambit_vision[train,dev]"
 python -m pytest -q gambit_vision/tests
 ```
 
-Branches: `main` holds your own code (vision is a skeleton with tests); `claude/class-reference-solution` holds a finished reference for the class pieces (check against it, don't copy it); `claude/gambit-full-design-notebooks` is a notebook practice branch with the whole design as skeletons (do not merge into `main`).
+On `main` most vision tests fail until the skeleton is filled in (CI marks the test step `continue-on-error`). On the reference branch they pass, and `python scripts/run_class_pipeline.py --quick` (from `gambit_vision/`) runs the whole simulated pipeline in a few minutes.
 
 ## License
 
