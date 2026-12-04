@@ -17,7 +17,7 @@ simulate_game_frames() produces synthetic frames + a fake classifier for a PGN, 
 whole tracker can be tested without a camera (see tests/test_move_detection.py).
 
 Thresholds are constructor parameters with defaults chosen on synthetic data; they must be
-tuned on real footage (see docs/M5_TODO.md). This module must import without torch; cv2 is
+tuned on real footage (see docs/vision/M5_move_detection_TODO.md). This module must import without torch; cv2 is
 imported lazily (only for reading images/videos and the optional skin mask).
 
 Image orientation convention (top-down warped image): a8 is the top-left square, h1 the

@@ -7,7 +7,7 @@ Replay a recorded game move by move; at every ply the position is known, so each
     corner_source(image) -> (4, 2) corners    # homography.board_corners_in_image (markers),
                                               # or exact corners from a known camera pose
 
-Output layout (docs/contracts.md):
+Output layout (docs/vision/contracts.md):
 
     <crops_root>/<session_id>/
         squares/<frame_id>_<square>.png   64 crops per frame

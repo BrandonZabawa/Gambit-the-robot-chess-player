@@ -1,4 +1,4 @@
-"""M4: load square crops written by capture.py (see docs/contracts.md).
+"""M4: load square crops written by capture.py (see docs/vision/contracts.md).
 
 Role in the pipeline
     The data layer between capture and training. capture.py writes one folder per
@@ -43,7 +43,7 @@ from gambit_vision.labels import (
     labels_to_board,
 )
 
-# Columns every manifest.csv must have (one row per square crop). See docs/contracts.md.
+# Columns every manifest.csv must have (one row per square crop). See docs/vision/contracts.md.
 MANIFEST_COLUMNS = ("session_id", "game_id", "move_idx", "frame_id", "square", "label", "path", "fen")
 
 
@@ -203,7 +203,7 @@ def class_weights(df: pd.DataFrame) -> np.ndarray:
 
 # --------------------------------------------------------------------------- board geometry
 # Shared by M4 capture.py (own camera) and the external-dataset loaders below, so every
-# crop the models see has the same geometry (docs/contracts.md, configs/camera.yaml).
+# crop the models see has the same geometry (docs/vision/contracts.md, configs/camera.yaml).
 #
 # Top-down image layout (white at the bottom, like a diagram):
 #

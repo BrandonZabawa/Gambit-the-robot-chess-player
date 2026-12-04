@@ -12,7 +12,7 @@ Pipeline (one module per stage):
     move_detection.py  M5  stable-frame detection + move inference
 
 Shared definitions every stage must use live in labels.py.
-See docs/contracts.md for the on-disk data formats.
+See docs/vision/contracts.md for the on-disk data formats.
 """
 
 __version__ = "0.1.0"

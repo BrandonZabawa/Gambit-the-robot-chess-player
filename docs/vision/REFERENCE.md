@@ -1,5 +1,7 @@
 # Class reference solution (branch `claude/class-reference-solution`)
 
+> File paths in the table below are relative to `gambit_vision/`, except the results, which now live at the repo root in `docs/vision/reference_results/`. The branch has been merged into `main`.
+
 A finished version of the CAP5415 pieces (M3, M4, M5), run end to end on simulated images.
 **It is an answer key, not a submission.** `main` keeps the skeleton (signatures, docstrings,
 contracts, tests) for you to write yourself; use this branch to check your work after you've
@@ -16,7 +18,7 @@ tried a piece, not before.
 | `scripts/run_class_pipeline.py` | M3-M5 | Calibrate -> homography check -> capture 5 sessions -> train baseline + ResNet-18 -> evaluate -> move detection on replayed games -> `SUMMARY.md` |
 | `configs/class_reference.yaml` | | Sessions, training settings for the pipeline |
 | `tests/test_homography.py`, `test_calibration.py`, `test_capture.py` | | Tests for the new modules |
-| `docs/reference_results/` | | Results of the full run (summary + figures) |
+| `docs/vision/reference_results/` | | Results of the full run (summary + figures) |
 
 The M4/M5 modules (`dataset`, `baseline`, `train`, `board_assembly`, `evaluate`,
 `move_detection`) are the implemented versions that were on `main` before the skeleton.
@@ -57,5 +59,5 @@ Results go to `results/class_reference/` (`SUMMARY.md`, `summary.json`, `metrics
 - Longer training did not help. A 16-epoch rerun on the same data (`--reuse-data --epochs 16`)
   reached 0.966 validation accuracy, but on the test session it scored lower: per-square 0.918,
   full-board 0.012, M5 93/95. It overfits the three training sessions, and sim_s5's lighting is
-  a domain gap. The committed results (`docs/reference_results/`) are from the 8-epoch run.
+  a domain gap. The committed results (`docs/vision/reference_results/`) are from the 8-epoch run.
   Better levers: pretrained weights, more sessions, stronger color augmentation, and early stopping on val.

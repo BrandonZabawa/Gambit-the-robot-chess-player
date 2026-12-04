@@ -1,7 +1,7 @@
 """M4: combine 64 square predictions into a board state.
 
 Input: a (64, 13) probability array from any square classifier (rows in python-chess
-square order a1..h8, columns in labels.CLASSES order). See docs/contracts.md.
+square order a1..h8, columns in labels.CLASSES order). See docs/vision/contracts.md.
 Output: a BoardPrediction (FEN, per-square labels/confidence, low-confidence squares,
 legality verdict).
 

@@ -1,6 +1,6 @@
 """M4: evaluation metrics and the results/<run_name>/ report.
 
-Outputs (docs/contracts.md) in results/<run_name>/:
+Outputs (docs/vision/contracts.md) in results/<run_name>/:
     metrics.json          headline numbers (see evaluate_model)
     per_square.csv        one row per test crop (true/pred label, confidence, ...)
     boards.csv            one row per test frame (fen_true, fen_pred, fen_pred_repaired, ...)

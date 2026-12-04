@@ -20,7 +20,7 @@ cnn:                       # train.py: ResNet-18 fine-tuned on the 13 square cla
   arch: resnet18
   pretrained: true              # ImageNet weights (needs download access; false = random init)
   num_classes: 13
-  input_size: [200, 100]        # h, w (matches crop size in docs/contracts.md)
+  input_size: [200, 100]        # h, w (matches crop size in docs/vision/contracts.md)
   epochs: 20
   batch_size: 64
   lr: 0.001                     # head learning rate; backbone uses lr * backbone_lr_mult (default 0.1)

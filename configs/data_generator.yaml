@@ -1,7 +1,7 @@
 # Simulated dataset generation (gambit_sim/notebooks/data_generator.ipynb, run_generate_dataset.ipynb).
 # Replays games in Gazebo with teleported pieces, randomizes lighting and camera pose per session,
 # grabs /camera/image after each ply and writes square crops + manifest.csv in the format of
-# gambit_vision/docs/contracts.md. Paths are relative to the repo root.
+# docs/vision/contracts.md. Paths are relative to the repo root.
 
 world: gambit_chess
 board_config: gambit_bringup/config/board.yaml
