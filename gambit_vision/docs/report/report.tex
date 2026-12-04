@@ -1,0 +1,629 @@
+% CAP 5415 course project report. Two-column layout modeled on the CVPR-style sample report.
+% Build: cd gambit_vision/docs/report && latexmk -pdf report.tex
+\documentclass[10pt,twocolumn,letterpaper]{article}
+
+\usepackage{times}
+\usepackage[letterpaper,top=1in,bottom=1.125in,left=0.8125in,right=0.8125in,columnsep=0.3125in]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage[font=small]{caption}
+\usepackage{subcaption}
+\usepackage{titlesec}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+% CVPR-like headings: "1. Introduction", "3.1. Calibration"
+\titleformat{\section}{\large\bfseries}{\thesection.}{0.5em}{}
+\titleformat{\subsection}{\normalsize\bfseries}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.2ex plus .3ex}{0.8ex}
+\titlespacing*{\subsection}{0pt}{1.0ex plus .3ex}{0.6ex}
+\setlength{\parindent}{1em}
+
+\newcommand{\figdir}{figures}
+
+\title{\vspace{-0.4in}\textbf{Gambit Vision: Reading a Chessboard and Detecting Moves\\for a Chess-Playing Robot Arm}}
+\author{Brandon Zabawa\\
+CAP 5415 Computer Vision, Fall 2026, University of Central Florida}
+\date{}
+
+\begin{document}
+
+% ---------------------------------------------------------------- title + teaser
+\twocolumn[{%
+\maketitle
+\vspace{-0.3in}
+\begin{center}
+  \begin{minipage}[b]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth]{\figdir/fig_sim_frame.png}\\[-1pt]
+    {\small (a) camera frame}
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.32\textwidth}\centering
+    \includegraphics[width=\linewidth]{\figdir/fig_grid_overlay.png}\\[-1pt]
+    {\small (b) ArUco homography and 8$\times$8 grid}
+  \end{minipage}\hfill
+  \begin{minipage}[b]{0.32\textwidth}\centering
+    \fbox{\parbox[c][0.70\linewidth][c]{0.93\linewidth}{\centering\footnotesize
+      \texttt{rnbqkbnr/pppppppp/8/8/}\\\texttt{8/8/PPPPPPPP/RNBQKBNR}\\[6pt]
+      legal board, 0 low-confidence squares\\[6pt]
+      next stable frame $\rightarrow$ \textbf{1.\,e4}\\
+      (best of 20 legal moves)}}\\[-1pt]
+    {\small (c) output (example)}
+  \end{minipage}
+  \captionof{figure}{Gambit Vision turns an overhead camera frame (a) into a top-down board using four
+  ArUco markers (b), classifies all 64 squares, checks that the result is a legal position, and infers
+  the move a player made by scoring every legal move against the next stable frame (c).}
+  \label{fig:teaser}
+\end{center}
+\vspace{0.15in}
+}]
+
+% ---------------------------------------------------------------- abstract
+\begin{abstract}
+\noindent\emph{Gambit is a robot arm that plays physical chess. Before it can move a piece it has to
+know the position on the board and which move its opponent just made. This project builds that
+vision pipeline in three stages: camera calibration and board localization with ChArUco and ArUco
+markers, board-state recognition with a ResNet-18 square classifier followed by chess-legality
+checks and repair, and move detection from a video stream. Because the class schedule did not
+allow a large real-board dataset, all experiments use a simulated overhead camera with randomized
+lighting and camera pose per session; models are tested on a held-out session. Calibration recovers
+the focal length within 0.1\% (0.13\,px reprojection error) and the board grid within 0.76\,px.
+The classifier reaches 93.5\% per-square accuracy but only 3.7\% of whole boards are exactly
+right; legality repair raises this to 28\%. Move detection, which only has to choose among the
+legal moves of the previous position, is correct for 94 of 95 moves. The main insights are that
+constraining recognition with chess rules recovers most of what a weak classifier loses, and that
+our square crops extended toward the camera while pieces lean away from it, which explains most
+of the remaining piece-type errors.}
+\end{abstract}
+
+% ---------------------------------------------------------------- 1. introduction
+\section{Introduction}
+
+A robot that plays chess on a real board needs three things that a chess program gets for free:
+it must see where the board is, read which piece stands on each square, and notice when the human
+has moved. Gambit is a long-term project to build such a robot on a low-cost SO-ARM101 arm. This
+course project covers its vision system, from a raw camera frame to a legal board state and the
+move that was played.
+
+The problem is harder than it looks. Chess pieces are small, several types look alike from above
+(a bishop and a pawn differ mainly in the top few millimeters), and tall pieces lean across
+neighboring squares in a perspective image. Lighting changes between sessions, a player's hand
+covers part of the board while moving, and a classifier that judges each square independently can
+easily produce a position that cannot occur in chess, such as two white kings. Finally, whole-board
+accuracy is unforgiving: with 64 squares, 98\% per-square accuracy still means most boards contain
+an error, and a robot acting on one wrong square can make an illegal move.
+
+Our solution combines classical geometry with a learned classifier and uses chess knowledge
+wherever possible:
+\begin{itemize}\setlength\itemsep{0pt}
+  \item \textbf{Calibration and localization:} a ChArUco board gives the camera intrinsics, and four
+    ArUco markers placed just outside the board corners give a homography from the board plane to
+    the image, so every square can be cut out without detecting grid lines.
+  \item \textbf{Board-state recognition:} each square crop is classified into 13 classes (empty plus
+    six white and six black piece types) by a ResNet-18, and a hand-crafted color and texture
+    baseline gives a reference point. The 64 predictions are assembled into a board, checked
+    against chess rules, and optionally repaired by changing the least confident squares.
+  \item \textbf{Move detection:} a frame-difference state machine waits until the player's hand has
+    left the board, and the move is chosen as the legal move from the previous position whose
+    resulting placement best explains the classifier's probabilities.
+\end{itemize}
+Because there was no time to collect and label a real dataset, we evaluate the full pipeline on a
+simulated overhead camera that uses the same board geometry as Gambit's Gazebo world, with domain
+randomization across five capture sessions. The results section reports what this does and does
+not show.
+
+% ---------------------------------------------------------------- 2. related work
+\section{Background and related work}
+
+\textbf{Chess recognition.} Wölflein and Arandjelović~\cite{wolflein2021} proposed chesscog, which
+finds the board from its grid lines, warps it to a top-down view, and classifies square crops in two
+stages (occupancy, then piece type) with CNNs trained on synthetic renders before fine-tuning on a
+few real images. Their crops are taller than a square so that a piece's body is visible, an idea we
+reuse. Masouris and van Gemert~\cite{masouris2023} released ChessReD, a dataset of real photographs
+of full boards, and showed that end-to-end recognition from the whole image is possible but that
+whole-board accuracy remains far below per-square accuracy. Both works report the same gap we
+observe and both motivate checking predictions against chess rules.
+
+\textbf{Fiducial markers and calibration.} ArUco markers~\cite{garrido2014} are square binary codes
+that can be detected and identified robustly; ChArUco boards combine them with a chessboard pattern
+so that corners are located with sub-pixel accuracy even when the board is partly hidden. Camera
+intrinsics are estimated with Zhang's method~\cite{zhang2000}, and a plane-to-image mapping is a
+homography~\cite{hartley2004}. We use these instead of grid-line detection because Gambit's board
+and camera are fixed, so markers are cheap and make localization almost error-free.
+
+\textbf{Classifiers and simulation.} ResNet-18~\cite{he2016} is a small residual network commonly
+fine-tuned from ImageNet~\cite{deng2009}. Hand-crafted features such as color histograms, Canny edge
+density~\cite{canny1986} and local binary patterns~\cite{ojala2002} with a random
+forest~\cite{breiman2001} make a useful non-deep baseline. Domain randomization~\cite{tobin2017}
+trains on simulated images whose appearance varies widely so that the real world looks like one
+more variation; we use it to make train and test sessions differ.
+
+% ---------------------------------------------------------------- 3. method
+\section{Method}
+
+Figure~\ref{fig:pipeline} shows the full pipeline. All code is in the \texttt{gambit\_vision}
+Python package (OpenCV~\cite{opencv}, PyTorch~\cite{pytorch}, python-chess~\cite{pythonchess});
+every stage has unit tests (94 in total).
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.35cm and 0.42cm,
+  box/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum height=0.95cm, inner sep=3pt, fill=#1},
+  box/.default=white,
+  arr/.style={-{Stealth[length=2mm]}, thick}]
+  % row 1: M3 + M4
+  \node[box=gray!12] (frame) {Camera\\frame};
+  \node[box=blue!8, right=of frame] (aruco) {ArUco\\detection};
+  \node[box=blue!8, right=of aruco] (homo) {Homography\\$H$ (board$\to$image)};
+  \node[box=blue!8, right=of homo] (warp) {Warp + 64\\square crops};
+  \node[box=orange!12, right=of warp] (cnn) {ResNet-18\\(64$\times$13 probs)};
+  \node[box=green!10, right=of cnn] (asm) {Board assembly\\legality + repair};
+  \node[box=gray!12, right=of asm] (fen) {FEN};
+  % calibration above
+  \node[box=blue!8, above=0.45cm of homo] (calib) {ChArUco calibration\\$K$, distortion};
+  % row 2: M5
+  \node[box=purple!8, below=0.75cm of aruco] (stable) {Stable-frame\\detector};
+  \node[box=purple!8, right=of stable, xshift=1.25cm] (infer) {Move inference: best\\legal move from $B_{t-1}$};
+  \node[box=gray!12, right=of infer, xshift=1.0cm] (move) {Move $m_t$,\\board $B_t$};
+  \draw[arr] (frame) -- (aruco); \draw[arr] (aruco) -- (homo); \draw[arr] (homo) -- (warp);
+  \draw[arr] (warp) -- (cnn); \draw[arr] (cnn) -- (asm); \draw[arr] (asm) -- (fen);
+  \draw[arr] (calib) -- (homo);
+  \draw[arr] (frame.south) |- (stable.west);
+  \draw[arr] (stable) -- node[above,font=\scriptsize]{stable frame} (infer);
+  \draw[arr] (cnn.south) |- ($(infer.north)+(0,0.25)$) -- (infer.north);
+  \draw[arr] (infer) -- (move);
+  \draw[arr, dashed] (move.east) -- ++(0.35,0) |- node[pos=0.25,right,font=\scriptsize]{$B_{t-1}\leftarrow B_t$} ($(infer.south)+(0,-0.3)$) -- (infer.south);
+  % stage labels
+  \node[font=\scriptsize\itshape, text=blue!60!black, above=0.05cm of calib.north west, anchor=south west] {M3: calibration and board geometry};
+  \node[font=\scriptsize\itshape, text=orange!60!black, above=0.05cm of cnn.north, anchor=south] {M4: board state};
+  \node[font=\scriptsize\itshape, text=purple!60!black, below=0.05cm of stable.south west, anchor=north west] {M5: move detection};
+\end{tikzpicture}
+\caption{Pipeline. M3 localizes the board once per frame with four ArUco markers (intrinsics from a
+ChArUco calibration). M4 warps the board to a top-down view, cuts 64 crops, classifies them and
+assembles a legal board. M5 waits for the hand to leave, then picks the legal move from the
+previous board $B_{t-1}$ that best explains the classifier's probabilities.}
+\label{fig:pipeline}
+\end{figure*}
+
+\subsection{Camera calibration (M3)}
+
+A $7\times5$ ChArUco board (40\,mm squares, 30\,mm markers) is shown to the camera in 25 poses.
+In each view the ArUco markers are detected, the chessboard corners between them are interpolated
+to sub-pixel accuracy, and matched to their known 3D positions on the board. OpenCV's implementation
+of Zhang's method~\cite{zhang2000} then estimates the intrinsic matrix $K$ and distortion
+coefficients by minimizing the reprojection error
+\begin{equation}
+  E = \frac{1}{N}\sum_{i=1}^{N} \left\| \mathbf{u}_i - \pi\!\left(K, \mathbf{d}, R_{v(i)}, \mathbf{t}_{v(i)}, \mathbf{X}_i\right) \right\|_2 ,
+\end{equation}
+where $\mathbf{X}_i$ is a corner on the calibration board, $\mathbf{u}_i$ its detected pixel
+position, $(R_v,\mathbf{t}_v)$ the board pose in view $v$ and $\pi$ the pinhole projection with
+distortion $\mathbf{d}$. We fix the third radial coefficient $k_3$ to avoid overfitting with few
+views.
+
+\subsection{Board localization (M3)}
+
+Gambit's board (25\,mm squares) has four 22\,mm ArUco markers (dictionary 4$\times$4\_50, ids 0--3)
+whose centers sit just outside the corners of a1, h1, h8 and a8. Using marker \emph{centers}, not
+marker corners, makes the result independent of how each marker is rotated. The four board-frame
+centers $\mathbf{x}_k$ and their detected image positions $\mathbf{u}_k$ (with sub-pixel corner
+refinement) determine a homography $H$ with $\mathbf{u}_k \simeq H\mathbf{x}_k$~\cite{hartley2004}.
+Any board point can then be projected into the image, in particular the 64 square centers and the
+four outer corners of the playing area. If a marker is not found the frame is rejected instead of
+guessing.
+
+\subsection{Square crops}
+
+The four corners define a second homography that warps the camera image to a $1000\times1000$
+top-down view (100\,px per square, 100\,px margin, white at the bottom). Each square is cut out
+with half a square of extra width on each side and one extra square of height, because pieces are
+tall and their distinguishing tops project onto neighboring squares, then resized to
+$100\times200$ pixels. This geometry is shared by data capture, training and inference, so the
+model always sees crops of the same layout.
+
+\subsection{Dataset capture with automatic labels (M4)}
+
+Labeling 64 squares per image by hand is the main cost of building a chess dataset. We avoid it by
+replaying known games: before each frame the true position is known, so every crop gets its label
+from the game record. Each capture session writes the crops and a \texttt{manifest.csv} with
+session, game, ply, square, label, path and FEN. Data is always split \emph{by session}, never by
+frame, because frames of one session share lighting and camera pose; mixing them across splits
+would make validation accuracy meaningless.
+
+\subsection{Baseline classifier (M4)}
+
+As a non-deep reference we describe each crop by a 128-bin HSV histogram, Canny edge density over
+the crop and a $2\times2$ grid (5 values) and a 10-bin uniform local-binary-pattern
+histogram~\cite{ojala2002}, 143 features in total. A random forest~\cite{breiman2001} predicts two
+coarse targets: occupancy (empty or occupied) and color (empty, white or black). These features
+cannot separate piece types, so the baseline is compared with the CNN at the occupancy and color
+level.
+
+\subsection{ResNet-18 square classifier (M4)}
+
+A ResNet-18~\cite{he2016} with its final layer replaced by a 13-way linear layer is trained with
+class-weighted cross-entropy. Empty squares make up about half of all crops and kings are rare, so
+class $c$ with $n_c$ of $N$ training crops gets weight
+\begin{equation}
+  w_c = \frac{N}{K\, n_c},
+\end{equation}
+where $K$ is the number of classes present. We use AdamW~\cite{loshchilov2019} (learning rate
+$10^{-3}$, weight decay $10^{-4}$), a cosine learning-rate schedule~\cite{loshchilov2017},
+batch size 64, and augmentation with color jitter, small affine transforms, horizontal flips and
+occasional blur. The checkpoint with the best validation accuracy is kept. ImageNet weights could
+not be downloaded in our build environment, so the reported model is trained from random
+initialization on a CPU.
+
+\subsection{Board assembly, legality and repair (M4)}
+
+The classifier outputs a $64\times13$ probability matrix $P$. Taking the most likely class per
+square gives a candidate board, which is checked against rules that every chess position
+satisfies: exactly one king per side, at most 16 pieces per side, no pawns on the first or last
+rank, kings not adjacent, at most as many promoted pieces as missing pawns, and the side not to
+move not in check. Each violation has a severity (roughly the number of squares that must change).
+If the board is illegal, \emph{repair} searches for the most probable legal board nearby: it first
+places exactly one king per color on the most king-like square, removes pawns from the back ranks,
+and then greedily switches the square whose change to its next most likely class reduces the total
+severity at the smallest cost in log-probability. Squares whose final probability is below 0.6
+are flagged as low-confidence.
+
+\subsection{Move detection (M5)}
+
+\textbf{When to look.} A state machine compares consecutive frames after converting to grayscale,
+block-averaging by 4 and blurring. It moves from \textsc{Idle} to \textsc{Motion} when the largest
+per-square mean difference exceeds a threshold, to \textsc{Settling} when motion stops, and fires
+a \textsc{Stable} event after the board has been still for 10 frames. A hand resting on the board
+(more than 20\% of pixels changed relative to the frame before the motion) delays the event.
+
+\textbf{What was played.} Given the previous board $B_{t-1}$ and the probabilities $P$ of the
+stable frame, every legal move $m$ (plus ``no move'') is applied to a copy of $B_{t-1}$ and scored
+by the log-likelihood of the resulting placement, treating squares as independent:
+\begin{equation}
+  m^* = \arg\max_{m \in \mathcal{L}(B_{t-1}) \cup \{\varnothing\}} \;\sum_{s=1}^{64} \log P_{s,\,\ell_s(B_{t-1} \circ m)},
+\end{equation}
+where $\ell_s(B)$ is the label of square $s$ on board $B$. Because candidates come from
+python-chess, castling, en passant and promotion need no special handling. If the best score is
+less than 2 nats above the runner-up the result is flagged ambiguous and the board is kept. If even
+the best single move explains the frame poorly (more than 4 nats below the per-square maximum),
+pairs of moves are also scored, which recovers a missed stable frame between two plies.
+
+% ---------------------------------------------------------------- 4. experiments
+\section{Experiments and Results}
+
+\subsection{Datasets}
+
+\textbf{Simulated sessions.} We wrote a renderer that reproduces Gambit's Gazebo camera: a
+$640\times480$ pinhole camera (horizontal field of view 0.95\,rad, $f = 622$\,px) about 0.39\,m
+above the board, looking down at it from behind black's side. It draws the board texture, the
+frame, the four ArUco markers, and pieces as colored cylinders and boxes with the heights from
+Gambit's \texttt{board.yaml}. Each session randomizes lighting, colors, camera position and roll
+(Figure~\ref{fig:teaser}a). We captured five sessions by replaying games, keeping every ply:
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Split & Sessions & Positions & Crops \\
+\midrule
+Train & sim\_s1--s3 & 234 & 14{,}976 \\
+Validation & sim\_s4 & 82 & 5{,}248 \\
+Test (held out) & sim\_s5 & 82 & 5{,}248 \\
+\midrule
+Total & 5 & 398 & 25{,}472 \\
+\bottomrule
+\end{tabular}
+\caption{Simulated dataset. Every crop is labeled automatically from the replayed game.}
+\label{tab:data}
+\end{table}
+
+For move detection we replay three further games (a 15-ply game containing en passant, a capture
+with promotion and castling on both sides, and two 40-ply random games that favor captures) as
+frame streams: 12 still frames per position and 6 frames of a simulated hand moving from the
+origin to the destination square for every move.
+
+\textbf{Public datasets.} The code includes loaders that convert ChessReD~\cite{masouris2023} and
+chesscog's synthetic renders~\cite{wolflein2021} into the same session format for pretraining, but
+they were not used in the reported runs.
+
+\subsection{Evaluation}
+
+\begin{itemize}\setlength\itemsep{0pt}
+  \item \textbf{M3:} mean reprojection error; relative error of the estimated intrinsics against the
+    true camera; distance in pixels between projected and true square centers over 20 random
+    sessions, with an acceptance threshold of 5\,px.
+  \item \textbf{M4:} per-square accuracy, per-class recall, occupancy and color accuracy (comparable
+    with the baseline), \emph{full-board accuracy} (fraction of frames with all 64 squares right),
+    legal-board rate, and the usefulness of the low-confidence flag. Everything is measured on the
+    held-out session sim\_s5.
+  \item \textbf{M5:} fraction of moves detected correctly; wrong, missed, spurious and ambiguous
+    detections; accuracy on castling, en passant and promotion. After a wrong detection the tracker
+    is reset to the true position so one error does not cascade.
+\end{itemize}
+
+\subsection{Calibration and board geometry}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lc}
+\toprule
+Measure & Result \\
+\midrule
+ChArUco views detected & 25 / 25 \\
+Reprojection error, mean (RMS) & 0.128 (0.161)\,px \\
+Error in $f_x$, $f_y$ & 0.06\%, 0.08\% \\
+Error in $c_x$, $c_y$ & 0.30\%, 0.02\% \\
+\midrule
+Frames with all 4 markers found & 19 / 20 \\
+Square-center error, mean / max & 0.30\,px / 0.76\,px \\
+Frames, all centers in correct square & 19 / 19 \\
+\bottomrule
+\end{tabular}
+\caption{M3 results. All square centers are well inside the 5\,px acceptance threshold.}
+\label{tab:m3}
+\end{table}
+
+Calibration and localization are essentially solved in simulation (Table~\ref{tab:m3},
+Figure~\ref{fig:teaser}b). The one frame where a marker was not detected was rejected as intended
+rather than producing a wrong grid. These numbers are an upper bound: a real camera adds lens
+blur, motion and printing errors, so we expect real reprojection errors closer to 0.3--0.5\,px.
+
+\subsection{Training}
+
+The baseline trains in 4.7\,min and the ResNet-18 for 8 epochs in 41\,min on a CPU.
+Figure~\ref{fig:curves} shows that validation accuracy was still rising after 8 epochs
+(0.79$\rightarrow$0.94). We therefore reran training for 16 epochs on the same data.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{\figdir/training_curves.pdf}
+\caption{Train and validation accuracy of the ResNet-18 (random initialization). The 16-epoch
+run fits the training sessions almost perfectly and reaches higher validation accuracy, but it
+generalizes worse to the test session (Table~\ref{tab:ablation}).}
+\label{fig:curves}
+\end{figure}
+
+\subsection{Board-state recognition}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcccc}
+\toprule
+Method & Square & Occup. & Full board & Legal \\
+\midrule
+Baseline (RF) & -- & 74.6 & 0.0 & -- \\
+ResNet-18 & 93.5 & 99.5 & 3.7 & 4.9 \\
+ResNet-18 + repair & \textbf{94.5} & -- & \textbf{28.0} & \textbf{100} \\
+\bottomrule
+\end{tabular}
+\caption{M4 results on the held-out session (82 boards, 5{,}248 squares), in percent. The
+baseline only predicts occupancy and color; its color accuracy is 60.6\%.}
+\label{tab:m4}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{lccccccc}
+\toprule
+ & empty & P/p & N/n & B/b & R/r & Q/q & K/k \\
+\midrule
+White & 99.2 & 99.8 & 77.6 & 80.0 & 99.4 & 43.8 & 100 \\
+Black & -- & 86.1 & 57.9 & 67.1 & 90.0 & 53.3 & 76.8 \\
+\bottomrule
+\end{tabular}
+\caption{Per-class recall (\%) of the ResNet-18 on the test session.}
+\label{tab:perclass}
+\end{table}
+
+Table~\ref{tab:m4} shows the central result of M4. The CNN finds occupied squares almost perfectly
+(99.5\%) and reaches 93.5\% per-square accuracy, but only 3 of 82 test boards are exactly right:
+on average 4.1 squares per board are wrong, and 95\% of the predicted boards are not even legal
+chess positions. Repair makes every board legal and raises full-board accuracy to 28\% (23 boards),
+turning a quarter of the illegal boards into exactly correct ones.
+
+Errors are concentrated in a few classes (Table~\ref{tab:perclass}, Figure~\ref{fig:cm}): pawns,
+rooks, kings and empty squares are near-perfect, while queens (44\% and 53\%), knights and black
+bishops are often confused with pawns or kings. The low-confidence flag is informative but not
+sufficient: unflagged squares are 95.8\% correct and flagged ones only 46.7\%, but the flag covers
+4.6\% of squares and catches 38\% of the errors.
+
+The baseline reaches 92.3\% occupancy and 92.5\% color accuracy on the validation session but
+drops to 74.6\% and 60.6\% on the test session. On sim\_s5 it labels almost everything as empty
+(occupied recall 42\%, white 12\%, black 0\%): its color features are tied to the lighting of the
+training sessions, which is exactly the domain gap the session split is designed to expose. The
+CNN, trained with color jitter, keeps 99.5\% occupancy accuracy on the same session.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.92\linewidth]{\figdir/confusion_matrix.png}
+\caption{Row-normalized confusion matrix of the ResNet-18 on the test session.}
+\label{fig:cm}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{\figdir/crop_direction.pdf}
+\caption{Why piece types are confused. In the warped view the camera is at the top (behind black),
+so pieces lean \emph{down} the image, while the crops extend \emph{up}. The white king's crop (e1)
+shows only its base; the distinguishing top falls outside the crop.}
+\label{fig:crop}
+\end{figure}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.82\textwidth]{\figdir/failures.png}
+\caption{The most confident mistakes on the test session (true$\rightarrow$predicted). Most are
+knights read as pawns and the queen read as a king: only the lower part of the piece is visible.}
+\label{fig:failures}
+\end{figure*}
+
+\textbf{Error analysis.} The failure gallery (Figure~\ref{fig:failures}) explains most of these
+errors. In almost every confident mistake the crop shows the bottom of a piece and an empty square
+above it. Figure~\ref{fig:crop} shows why: the crop geometry adds one extra square \emph{above}
+each square, which is correct when the camera looks from white's side, but our simulated camera
+(like Gambit's Gazebo camera) looks from behind black, so after warping the pieces lean toward the
+\emph{bottom} of the image. The part that distinguishes a knight from a pawn or a queen from a king
+is outside the crop. This is a configuration mismatch between \texttt{camera.yaml} and the camera
+placement, not a limitation of the classifier, and it is the first thing to fix.
+
+\subsection{Ablation: training length}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{lcc}
+\toprule
+ & 8 epochs & 16 epochs \\
+\midrule
+Best validation accuracy & 93.6 & \textbf{96.6} \\
+Test per-square accuracy & \textbf{93.5} & 91.8 \\
+Test full-board / repaired & \textbf{3.7 / 28.0} & 1.2 / 6.1 \\
+Move accuracy (M5) & \textbf{94/95} & 93/95 \\
+\bottomrule
+\end{tabular}
+\caption{Longer training improves validation accuracy but hurts the held-out test session.}
+\label{tab:ablation}
+\end{table}
+
+Training twice as long raised validation accuracy from 93.6\% to 96.6\% but lowered every test
+metric (Table~\ref{tab:ablation}). With only three training sessions and a random initialization,
+the network memorizes the training lighting and camera poses; the validation session happens to be
+closer to them than the test session. We kept the 8-epoch model. Better levers than more epochs are
+ImageNet pretraining, more sessions, stronger color augmentation, and early stopping.
+
+\subsection{Ablation: legality constraints}
+
+Two experiments isolate the value of chess rules. In M4, repair alone raises full-board accuracy
+from 3.7\% to 28.0\% (Table~\ref{tab:m4}). In M5 the effect is larger: the same classifier that gets
+96\% of boards wrong detects 98.9\% of moves correctly (next section), because choosing among about
+30 legal moves needs only the few squares that change to be read correctly, and a single misread
+square elsewhere costs the same for every candidate.
+
+\subsection{Move detection}
+
+\begin{table}[h]
+\centering\small
+\begin{tabular}{lccc}
+\toprule
+Game & Moves & Correct & Error \\
+\midrule
+Special moves & 15 & 14 & promotion \\
+Random game 1 & 40 & 40 & \\
+Random game 2 & 40 & 40 & \\
+\midrule
+Total & 95 & \textbf{94 (98.9\%)} & \\
+\bottomrule
+\end{tabular}
+\caption{M5 results. Castling 2/2, en passant 1/1, promotion 0/1; 0 missed and 0 spurious
+moves; 2 stable frames were flagged ambiguous.}
+\label{tab:m5}
+\end{table}
+
+The stable-frame detector produced exactly one event per move, with no missed or spurious events
+(Table~\ref{tab:m5}). Its threshold had to be tuned to the stream: with the default value (4.0)
+no hand episode was detected, because after blurring and downsampling still frames differ by about
+0.1 intensity levels and hand frames by 2--6; we use 1.0. The only error is the promotion
+\texttt{gxh8=Q}: the move's squares were found, but the promoted piece type depends on a single
+square, and queens are the weakest class (Table~\ref{tab:perclass}). We did not log the detected
+move itself, so this explanation is the most likely cause rather than a confirmed one.
+
+% ---------------------------------------------------------------- 5. discussion
+\section{Discussion}
+
+The results support the design choice that matters most for a chess robot: recognition should be
+constrained by what is possible in the game. Per-square accuracy is a misleading headline; a
+93.5\%-accurate classifier gets almost no whole boards right, yet the same classifier is enough to
+follow a game move by move when it only has to choose among legal moves. For Gambit this means the
+camera does not need to read the board perfectly in every frame, as long as the game is tracked
+from a known starting position.
+
+The experiments also expose clear limitations. All images are simulated, with simple cylinder
+pieces that are easier to tell apart by height than real Staunton pieces but lack their shape
+details, so the absolute numbers will not transfer to the real board. The CNN was trained from
+scratch on a CPU because pretrained weights were unavailable, which, together with only three
+training sessions, explains the overfitting in Table~\ref{tab:ablation}. The crop-direction mismatch
+(Figure~\ref{fig:crop}) depressed piece-type accuracy and should be fixed before any comparison with
+chesscog. The chesscog comparison itself was not run: its models are trained on real pieces, so
+our synthetic pieces would not be a fair test. Finally, the move detector's thresholds were tuned
+on the simulated hand and will need retuning on real footage.
+
+% ---------------------------------------------------------------- 6. conclusion
+\section{Conclusion}
+
+We built a complete vision pipeline for a chess-playing robot: ChArUco calibration and ArUco board
+localization, automatic dataset capture, a baseline and a ResNet-18 square classifier with legality
+repair, and move detection that tracks a game through castling, en passant and promotion. In
+simulation, localization is accurate to under a pixel, per-square accuracy is 93.5\%, and 94 of 95
+moves are detected correctly. The next steps are to reverse the crop direction for Gambit's camera
+side, retrain with pretrained weights on more sessions, and repeat the evaluation on the real board.
+
+The biggest lesson from this project was about scope. The original plan for Gambit covered
+perception, manipulation, learning and custom hardware at once, and none of it could be finished
+or measured in a semester. Reducing the class project to the vision pipeline, in simulation, with
+fixed acceptance numbers, produced a result that works end to end and a clear list of what to fix.
+I also learned that the most useful analysis came from looking at the failures themselves: the
+crop-direction problem was invisible in the summary metrics and obvious in a gallery of wrong crops.
+
+% ---------------------------------------------------------------- references
+{\small
+\begin{thebibliography}{99}\setlength\itemsep{1pt}
+
+\bibitem{breiman2001} Leo Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+
+\bibitem{canny1986} John Canny. A computational approach to edge detection. \emph{IEEE Transactions on
+Pattern Analysis and Machine Intelligence}, 8(6):679--698, 1986.
+
+\bibitem{deng2009} Jia Deng, Wei Dong, Richard Socher, Li-Jia Li, Kai Li, and Li Fei-Fei. ImageNet: A
+large-scale hierarchical image database. In \emph{Proceedings of the IEEE Conference on Computer Vision
+and Pattern Recognition}, pages 248--255, 2009.
+
+\bibitem{garrido2014} Sergio Garrido-Jurado, Rafael Muñoz-Salinas, Francisco J. Madrid-Cuevas, and
+Manuel J. Marín-Jiménez. Automatic generation and detection of highly reliable fiducial markers under
+occlusion. \emph{Pattern Recognition}, 47(6):2280--2292, 2014.
+
+\bibitem{hartley2004} Richard Hartley and Andrew Zisserman. \emph{Multiple View Geometry in Computer
+Vision}. Cambridge University Press, 2nd edition, 2004.
+
+\bibitem{he2016} Kaiming He, Xiangyu Zhang, Shaoqing Ren, and Jian Sun. Deep residual learning for image
+recognition. In \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition},
+pages 770--778, 2016.
+
+\bibitem{loshchilov2017} Ilya Loshchilov and Frank Hutter. SGDR: Stochastic gradient descent with warm
+restarts. In \emph{International Conference on Learning Representations}, 2017.
+
+\bibitem{loshchilov2019} Ilya Loshchilov and Frank Hutter. Decoupled weight decay regularization. In
+\emph{International Conference on Learning Representations}, 2019.
+
+\bibitem{masouris2023} Athanasios Masouris and Jan van Gemert. End-to-end chess recognition.
+\emph{arXiv preprint arXiv:2310.04086}, 2023.
+
+\bibitem{ojala2002} Timo Ojala, Matti Pietikäinen, and Topi Mäenpää. Multiresolution gray-scale and
+rotation invariant texture classification with local binary patterns. \emph{IEEE Transactions on
+Pattern Analysis and Machine Intelligence}, 24(7):971--987, 2002.
+
+\bibitem{opencv} Gary Bradski. The OpenCV library. \emph{Dr. Dobb's Journal of Software Tools}, 2000.
+
+\bibitem{pytorch} Adam Paszke et al. PyTorch: An imperative style, high-performance deep learning
+library. In \emph{Advances in Neural Information Processing Systems}, 2019.
+
+\bibitem{pythonchess} Niklas Fiekas. python-chess: a chess library for Python.
+\url{https://github.com/niklasf/python-chess}.
+
+\bibitem{tobin2017} Josh Tobin, Rachel Fong, Alex Ray, Jonas Schneider, Wojciech Zaremba, and Pieter
+Abbeel. Domain randomization for transferring deep neural networks from simulation to the real world.
+In \emph{IEEE/RSJ International Conference on Intelligent Robots and Systems}, pages 23--30, 2017.
+
+\bibitem{wolflein2021} Georg Wölflein and Ognjen Arandjelović. Determining chess game state from an
+image. \emph{Journal of Imaging}, 7(6):94, 2021.
+
+\bibitem{zhang2000} Zhengyou Zhang. A flexible new technique for camera calibration. \emph{IEEE
+Transactions on Pattern Analysis and Machine Intelligence}, 22(11):1330--1334, 2000.
+
+\end{thebibliography}
+}
+
+\end{document}

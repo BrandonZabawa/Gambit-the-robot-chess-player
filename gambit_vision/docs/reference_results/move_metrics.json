@@ -1,0 +1,117 @@
+{
+  "totals": {
+    "n_moves": 95,
+    "correct": 94,
+    "wrong": 1,
+    "missed": 0,
+    "spurious": 0,
+    "ambiguous": 2,
+    "move_accuracy": 0.9894736842105263
+  },
+  "special_moves": {
+    "castling": {
+      "total": 2,
+      "correct": 2
+    },
+    "en_passant": {
+      "total": 1,
+      "correct": 1
+    },
+    "promotion": {
+      "total": 1,
+      "correct": 0
+    }
+  },
+  "games": [
+    {
+      "game": "special",
+      "n_moves": 15,
+      "correct": 14,
+      "move_accuracy": 0.9333333333333333,
+      "wrong": 1,
+      "missed": 0,
+      "spurious": 0,
+      "ambiguous": 2,
+      "resyncs": 1,
+      "special_moves": {
+        "castling": {
+          "total": 2,
+          "correct": 2,
+          "accuracy": 1.0
+        },
+        "en_passant": {
+          "total": 1,
+          "correct": 1,
+          "accuracy": 1.0
+        },
+        "promotion": {
+          "total": 1,
+          "correct": 0,
+          "accuracy": 0.0
+        }
+      },
+      "game_completed": false,
+      "n_stable_events": 15
+    },
+    {
+      "game": "m5_0",
+      "n_moves": 40,
+      "correct": 40,
+      "move_accuracy": 1.0,
+      "wrong": 0,
+      "missed": 0,
+      "spurious": 0,
+      "ambiguous": 0,
+      "resyncs": 0,
+      "special_moves": {
+        "castling": {
+          "total": 0,
+          "correct": 0,
+          "accuracy": null
+        },
+        "en_passant": {
+          "total": 0,
+          "correct": 0,
+          "accuracy": null
+        },
+        "promotion": {
+          "total": 0,
+          "correct": 0,
+          "accuracy": null
+        }
+      },
+      "game_completed": true,
+      "n_stable_events": 40
+    },
+    {
+      "game": "m5_1",
+      "n_moves": 40,
+      "correct": 40,
+      "move_accuracy": 1.0,
+      "wrong": 0,
+      "missed": 0,
+      "spurious": 0,
+      "ambiguous": 0,
+      "resyncs": 0,
+      "special_moves": {
+        "castling": {
+          "total": 0,
+          "correct": 0,
+          "accuracy": null
+        },
+        "en_passant": {
+          "total": 0,
+          "correct": 0,
+          "accuracy": null
+        },
+        "promotion": {
+          "total": 0,
+          "correct": 0,
+          "accuracy": null
+        }
+      },
+      "game_completed": true,
+      "n_stable_events": 40
+    }
+  ]
+}

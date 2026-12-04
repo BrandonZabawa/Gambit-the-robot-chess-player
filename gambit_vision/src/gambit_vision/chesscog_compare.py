@@ -9,6 +9,15 @@ Workflow:
     2. evaluate.evaluate_model writes results/<run_name>/boards.csv
        (session_id, frame_id, fen_true, fen_pred, fen_pred_repaired, ...)
     3. compare() joins both into results/<run_name>/chesscog_vs_ours.csv
+
+Role in the pipeline
+    An external reference point for M4: how does a published, pretrained board
+    recognizer do on the same test frames as our model? It is optional (needs a
+    separate chesscog install) and was not run on the simulated reference data,
+    because chesscog's models are trained on real pieces.
+
+Work done (M4): chesscog runner (with an option to supply our own board corners),
+CSV export, the join/compare step, and the squares_wrong metric shared with evaluate.py.
 """
 
 from __future__ import annotations
@@ -20,6 +29,7 @@ import chess
 import numpy as np
 
 
+# Shown when chesscog is missing, so the error says exactly how to install it.
 CHESSCOG_INSTALL_HELP = """chesscog is not installed (it is only needed for the comparison baseline).
 Install it, ideally in a separate virtualenv because it pins its own torch/torchvision:
     pip install chesscog
@@ -165,6 +175,7 @@ def compare(ours_csv: str | Path, chesscog_csv: str | Path, out_csv: str | Path,
         raise ValueError(f"{ours_csv} has no column {ours_column!r}")
     ours = ours.rename(columns={ours_column: "fen_ours"})
     theirs = pd.read_csv(chesscog_csv, dtype=str, keep_default_na=False)
+    # Left join: every one of our boards is kept; a frame chesscog skipped gets "" (counted wrong).
     df = ours.merge(theirs, on=["session_id", "frame_id"], how="left").fillna("")
 
     for who in ("ours", "chesscog"):
@@ -192,4 +203,5 @@ def squares_wrong(true_fen: str, pred_fen: str) -> int:
 
 
 def _placement(fen: str) -> str:
+    """Piece-placement field of a FEN ("" for an empty/missing prediction)."""
     return fen.split()[0] if fen.strip() else ""

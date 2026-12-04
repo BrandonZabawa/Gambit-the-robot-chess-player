@@ -1,0 +1,40 @@
+{
+  "run_name": "class_reference",
+  "test_sessions": [
+    "sim_s5"
+  ],
+  "n_boards": 82,
+  "n_squares": 5248,
+  "per_square_accuracy": 0.9354039634146342,
+  "occupancy_accuracy": 0.9954268292682927,
+  "color3_accuracy": 0.9954268292682927,
+  "per_class_accuracy": {
+    "empty": 0.9921156373193167,
+    "P": 0.9982014388489209,
+    "N": 0.7763157894736842,
+    "B": 0.8,
+    "R": 0.9939024390243902,
+    "Q": 0.4383561643835616,
+    "K": 1.0,
+    "p": 0.8607594936708861,
+    "n": 0.5794392523364486,
+    "b": 0.6714285714285714,
+    "r": 0.9,
+    "q": 0.5333333333333333,
+    "k": 0.7682926829268293
+  },
+  "full_board_accuracy": 0.036585365853658534,
+  "mean_squares_wrong": 4.134146341463414,
+  "legal_rate": 0.04878048780487805,
+  "low_confidence_threshold": 0.6,
+  "accuracy_high_confidence": 0.957867412140575,
+  "accuracy_low_confidence": 0.4666666666666667,
+  "flagged_fraction": 0.04573170731707317,
+  "errors_caught_by_flag": 0.3775811209439528,
+  "n_illegal_boards": 78,
+  "repair_rate": 1.0,
+  "repair_made_board_correct": 0.2564102564102564,
+  "per_square_accuracy_repaired": 0.9453125,
+  "full_board_accuracy_repaired": 0.2804878048780488,
+  "legal_rate_repaired": 1.0
+}

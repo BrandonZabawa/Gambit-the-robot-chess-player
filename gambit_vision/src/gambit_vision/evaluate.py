@@ -9,6 +9,20 @@ Outputs (docs/contracts.md) in results/<run_name>/:
     failures.png          most confident wrong crops (failure_gallery)
 Heavy imports (sklearn, matplotlib, pandas, dataset) are done inside functions so this
 module imports without them (and without torch).
+
+Role in the pipeline
+    Turns a trained model into the numbers and figures that go in the report. It
+    runs the classifier on every frame of the held-out test sessions, assembles
+    each board (plain and repaired), and measures accuracy at three levels:
+    per square, per class, and whole board. It also measures how useful the
+    low-confidence flag is (are the flagged squares really the wrong ones?).
+
+Why several metrics: 95% per-square accuracy sounds high, but with 64 squares a
+board is only fully right if every square is, so full-board accuracy is the
+honest number for a robot that has to know the exact position.
+
+Work done (M4): metric functions, plots (confusion matrix, failure gallery),
+evaluate_model for the 13-class CNN and evaluate_baseline for the coarse baseline.
 """
 
 from __future__ import annotations
@@ -87,7 +101,7 @@ def confusion_matrix_plot(
     """
     import matplotlib
 
-    matplotlib.use("Agg")
+    matplotlib.use("Agg")                        # render to file; no display needed (CI, servers)
     import matplotlib.pyplot as plt
     from sklearn.metrics import ConfusionMatrixDisplay, confusion_matrix
 
@@ -122,6 +136,7 @@ def failure_gallery(per_square, out_path: str | Path, n: int = 24, cols: int = 8
     from gambit_vision.dataset import read_crop
 
     wrong = per_square[per_square["label"] != per_square[pred_col]]
+    # Confident mistakes are the most informative: the model was sure and still wrong.
     wrong = wrong.sort_values("confidence", ascending=False).head(n)
     if len(wrong) == 0:
         return 0
@@ -169,6 +184,7 @@ def iter_frames(df) -> Iterator[tuple[str, str, object, list[np.ndarray]]]:
     from gambit_vision.dataset import read_crop
 
     for (session, frame_id), frame in df.groupby(["session_id", "frame_id"], sort=True):
+        # Sort rows into a1..h8 order so row i lines up with probability row i.
         frame = frame.assign(sq_idx=frame["square"].map(chess.parse_square)).sort_values("sq_idx")
         if list(frame["sq_idx"]) != list(range(64)):
             raise ValueError(f"{session}/{frame_id}: expected 64 distinct squares, got {len(frame)} rows")
@@ -176,10 +192,12 @@ def iter_frames(df) -> Iterator[tuple[str, str, object, list[np.ndarray]]]:
 
 
 def _nan_to_none(x):
+    """Replace float NaN with None, because JSON has no NaN (it is written as null)."""
     return None if isinstance(x, float) and math.isnan(x) else x
 
 
 def _write_metrics(metrics: dict, out_dir: Path) -> None:
+    """Write the metrics dict to <out_dir>/metrics.json (NaN -> null)."""
     clean = {k: _nan_to_none(v) for k, v in metrics.items()}
     with open(out_dir / "metrics.json", "w") as f:
         json.dump(clean, f, indent=2)
@@ -206,6 +224,7 @@ def evaluate_model(cfg, classifier) -> dict:
     rows, boards = [], []
     for session, frame_id, frame, crops in iter_frames(df):
         probs = np.asarray(classifier.predict_proba(crops))  # (64, 13)
+        # Assemble twice to measure what legality repair adds on top of plain argmax.
         pred = assemble(probs, threshold=threshold)
         pred_r = assemble(probs, threshold=threshold, repair=True)
         fen_true = frame["fen"].iloc[0].split()[0]
@@ -237,6 +256,7 @@ def evaluate_model(cfg, classifier) -> dict:
     illegal = ~bd["legal"]
     n_wrong_sq = int((~per_sq["correct"]).sum())
     metrics = {
+        # headline accuracy at square, class and board level
         "run_name": cfg["eval"]["run_name"],
         "test_sessions": list(cfg["data"]["test_sessions"]),
         "n_boards": len(bd),
@@ -248,7 +268,8 @@ def evaluate_model(cfg, classifier) -> dict:
         "full_board_accuracy": full_board_accuracy(bd["fen_true"].tolist(), bd["fen_pred"].tolist()),
         "mean_squares_wrong": float(bd["n_wrong"].mean()),
         "legal_rate": float(bd["legal"].mean()),
-        # low-confidence flag (threshold sweep: recompute from per_square.csv `confidence`)
+        # low-confidence flag: a good flag has high accuracy on unflagged squares and
+        # catches most errors while flagging few squares (threshold sweep: recompute from per_square.csv `confidence`)
         "low_confidence_threshold": threshold,
         "accuracy_high_confidence": per_square_accuracy(y[~flagged], p[~flagged]),
         "accuracy_low_confidence": per_square_accuracy(y[flagged], p[flagged]),

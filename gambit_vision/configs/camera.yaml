@@ -1,12 +1,14 @@
-# Filled in by M3 (calibration) and M4 (capture). Placeholder values.
+# Camera and crop geometry shared by M3 (calibration), M4 capture/training and M5.
+# dataset.load_crop_geometry reads warp: and crop:, so every crop the models see has the
+# same layout. Placeholder values until the real camera is calibrated.
 intrinsics_file: ../calibration/camera_intrinsics.yaml
-markers:
+markers:                                 # ArUco markers just outside the four board corners
   dictionary: DICT_4X4_50
   ids: {a1: 0, h1: 1, h8: 2, a8: 3}     # must match gambit_bringup/config/board.yaml
 warp:
   square_px: 100                         # top-down image: 8 * square_px plus margin
   margin_px: 100
-crop:
-  widen: 0.5
-  extend_up: 1.0
-  size_wh: [100, 200]
+crop:                                    # one crop per square, taller than the square (pieces are tall)
+  widen: 0.5                             # extra width each side, in squares
+  extend_up: 1.0                         # extra height above the square, in squares
+  size_wh: [100, 200]                    # final crop size fed to the classifier (w, h)

@@ -1,3 +1,5 @@
+"""Tests for move_detection.py: move inference, the stable-frame detector, the tracker and game-level evaluation."""
+
 import chess
 import numpy as np
 import pytest
@@ -14,6 +16,7 @@ GAME_PGN = "1. e4 Nf6 2. e5 d5 3. exd6 e6 4. dxc7 Be7 5. cxb8=Q Rxb8 6. Nf3 O-O 
 
 
 def one_hot(board: chess.Board, noise: float = 0.0) -> np.ndarray:
+    """Probabilities (64, 13) for a board: 1 - noise on each true label, the rest spread evenly."""
     probs = np.full((64, NUM_CLASSES), noise / NUM_CLASSES)
     for sq, lab in enumerate(board_to_labels(board)):
         probs[sq, CLASS_TO_INDEX[lab]] += 1.0 - noise
@@ -21,6 +24,7 @@ def one_hot(board: chess.Board, noise: float = 0.0) -> np.ndarray:
 
 
 def after(fen: str, uci: str) -> tuple[chess.Board, np.ndarray]:
+    """Return (board before, perfect probabilities of the board after the given UCI move)."""
     board = chess.Board(fen)
     nxt = board.copy()
     nxt.push_uci(uci)
@@ -34,6 +38,7 @@ def after(fen: str, uci: str) -> tuple[chess.Board, np.ndarray]:
     ("8/P7/8/8/8/8/k6K/8 w - - 0 1", "a7a8q", "a8=Q+"),
 ])
 def test_infer_move(fen, uci, san):
+    """infer_move finds normal moves, castling, en passant and promotion from the after-image alone."""
     board, probs = after(fen, uci)
     res = infer_move(board, probs)
     assert res.move == chess.Move.from_uci(uci)
@@ -42,17 +47,20 @@ def test_infer_move(fen, uci, san):
 
 
 def test_castling_queenside_distinct_from_kingside():
+    """Queenside castling is told apart from kingside castling."""
     board, probs = after("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1", "e1c1")
     assert infer_move(board, probs).san == "O-O-O"
 
 
 def test_unchanged_board_is_no_move():
+    """An unchanged board is reported as "no move", not as some move."""
     board = chess.Board()
     res = infer_move(board, one_hot(board))
     assert res.move is None and res.san is None and not res.ambiguous
 
 
 def test_noisy_probs_still_pick_move():
+    """Even with 50% noise on every square the legal-move constraint finds the right move."""
     board, _ = after(chess.STARTING_FEN, "g1f3")
     nxt = board.copy()
     nxt.push_uci("g1f3")
@@ -60,11 +68,13 @@ def test_noisy_probs_still_pick_move():
 
 
 def test_bad_shape_raises():
+    """Probabilities that are not (64, 13) are rejected."""
     with pytest.raises(ValueError):
         infer_move(chess.Board(), np.zeros((64, 12)))
 
 
 def test_changed_squares():
+    """changed_squares lists exactly the from and to squares of a simple move."""
     board = chess.Board()
     prev = board_to_labels(board)
     board.push_uci("e2e4")
@@ -72,6 +82,7 @@ def test_changed_squares():
 
 
 def test_stable_frame_detector():
+    """The detector goes IDLE -> MOTION -> SETTLING -> STABLE once per hand episode and ignores one-frame blips."""
     rng = np.random.default_rng(0)
     still_a = np.full((64, 64), 100.0)
     still_b = still_a.copy()
@@ -98,6 +109,7 @@ def test_stable_frame_detector():
 # --------------------------------------------------------------- detector extensions
 
 def test_blur_downsample_suppresses_sensor_noise():
+    """Downsampling plus blur cuts the difference caused by pure sensor noise by more than 3x."""
     rng = np.random.default_rng(1)
     a = np.full((64, 64), 100.0) + rng.normal(0, 5, (64, 64))
     b = np.full((64, 64), 100.0) + rng.normal(0, 5, (64, 64))
@@ -107,6 +119,7 @@ def test_blur_downsample_suppresses_sensor_noise():
 
 
 def test_per_square_changed_squares():
+    """Per-square differences find the two changed squares, also with a margin and downsampled geometry."""
     before = chess.Board()
     after_ = before.copy()
     after_.push_uci("g1f3")
@@ -127,6 +140,7 @@ def test_per_square_changed_squares():
 
 
 def test_hand_resting_on_board_delays_stable_event():
+    """A hand resting still on the board does not trigger a stable frame; the event comes after it leaves."""
     rng = np.random.default_rng(0)
     board = np.full((64, 64), 100.0)
     hand = board.copy()
@@ -146,6 +160,7 @@ def test_hand_resting_on_board_delays_stable_event():
 # --------------------------------------------------------------- infer_move extensions
 
 def test_unknown_side_to_move():
+    """With unknown_turn, a move by the side the tracker did not expect is still found and the turn is corrected."""
     true = chess.Board()
     true.push_uci("e2e4")
     wrong_turn = true.copy(stack=False)
@@ -160,6 +175,7 @@ def test_unknown_side_to_move():
 
 
 def test_two_ply_candidates():
+    """When no single move fits, the two-ply search finds the missed pair; normal moves don't trigger it."""
     board = chess.Board()
     nxt = board.copy()
     nxt.push_uci("e2e4")
@@ -179,6 +195,7 @@ def test_two_ply_candidates():
 # --------------------------------------------------------------- tracker / evaluation
 
 def test_evaluate_on_game_simulated_special_moves(tmp_path):
+    """A full simulated game with castling, en passant and promotion is tracked perfectly and the metrics file is written."""
     sim = simulate_game_frames(GAME_PGN, noise=0.05, seed=0)
     m = evaluate_on_game(GAME_PGN, sim.frames, sim.board_proba, frame_plies=sim.frame_plies,
                          out_dir=tmp_path)
@@ -193,6 +210,7 @@ def test_evaluate_on_game_simulated_special_moves(tmp_path):
 
 
 def test_tracker_ignores_spurious_motion():
+    """Hand motion without a move is recorded as "no move" and does not change the board."""
     sim = simulate_game_frames(GAME_PGN, noise=0.05, seed=1, spurious_motion_after=[0, 5])
     tracker = MoveTracker(sim.board_proba)
     events = tracker.run(sim.frames)
@@ -204,6 +222,7 @@ def test_tracker_ignores_spurious_motion():
 
 def test_missed_stable_frame_recovered_by_two_ply():
     # no stable pause between 6. Nf3 and 6... O-O
+    """A skipped pause between two plies is recovered by the two-ply search, and lost without it."""
     sim = simulate_game_frames(GAME_PGN, noise=0.05, seed=2, skip_pause_after=[11])
     m = evaluate_on_game(GAME_PGN, sim.frames, sim.board_proba, frame_plies=sim.frame_plies)
     assert m["move_accuracy"] == 1.0 and m["game_completed"]
@@ -216,6 +235,7 @@ def test_missed_stable_frame_recovered_by_two_ply():
 
 
 def test_tracker_unknown_side_to_move_mid_game():
+    """Starting mid-game with the wrong side to move, the tracker corrects itself on the first move."""
     pgn = '[FEN "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2"]\n\n2... Nc6 3. Bb5 a6 *'
     sim = simulate_game_frames(pgn, noise=0.05, seed=3)
     start = sim.boards[0].copy()
@@ -228,6 +248,7 @@ def test_tracker_unknown_side_to_move_mid_game():
 
 
 def test_evaluate_on_game_from_frames_directory(tmp_path):
+    """Frames read from a directory are sorted naturally (frame_2 before frame_10) and tracked correctly."""
     cv2 = pytest.importorskip("cv2")
     sim = simulate_game_frames(GAME_PGN, noise=0.05, seed=4)
     frames_dir = tmp_path / "frames"
@@ -241,12 +262,14 @@ def test_evaluate_on_game_from_frames_directory(tmp_path):
 
 
 def test_ambiguous_result_asks_callback():
+    """Ambiguous results go to the confirmation callback; without one the board is kept and the event recorded."""
     board = chess.Board()
     # uninformative probabilities -> every candidate ties -> ambiguous
     flat = np.full((64, NUM_CLASSES), 1.0 / NUM_CLASSES)
     asked = []
 
     def ask(b, res):
+        """Confirmation callback stand-in: record the question and answer d2d4."""
         asked.append(res)
         return chess.Move.from_uci("d2d4")
 
@@ -268,6 +291,7 @@ def test_ambiguous_result_asks_callback():
 def test_two_ply_genuinely_ambiguous_pair_is_flagged():
     # Missing the frame after 2... d5 leaves "d5 exd6 e.p." and "d6 exd6" with the SAME
     # final placement: the tracker must flag this instead of guessing.
+    """Two move pairs giving the same final position are flagged ambiguous instead of guessed."""
     board = chess.Board()
     for uci in ("e2e4", "g8f6", "e4e5"):
         board.push_uci(uci)
