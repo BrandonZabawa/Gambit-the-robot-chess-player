@@ -215,10 +215,11 @@ Storm, interview prep and learning. Priorities shift with Storm's competition sc
 
 ## 7. Branches
 
-This copy lives on the notebook practice branch; the authoritative copy is on `main`.
+All branches were merged into `main` on 2026-12-04.
 
-| Branch | What it is |
+| Branch | What it contributed |
 |---|---|
-| `main` | Working Python code: M4/M5 vision implemented with tests, Gazebo world, docs |
-| `claude/optimistic-davinci-nl1jed` | Working branch that merges into `main` |
-| `claude/gambit-full-design-notebooks` | Practice branch: the whole design as notebook skeletons (signatures, design notes, test plans; no implementations). Fully implemented reference versions are in its history at commit `d2c4463`. Do not merge into `main` |
+| `claude/class-reference-solution` | M3 calibration, M4 capture, simulator, pipeline, CAP 5415 report (PR #4) |
+| `claude/optimistic-davinci-nl1jed` | PRs #1-#3. Its later commits (stripping the vision code to skeletons, a Tier 1-5 README) were not applied, so the working code stays; that README is kept in `docs/archive/README_scaled_scope_tiers.md` |
+| `claude/gambit-full-design-notebooks` | Design notebooks for every package, `gambit_teach/`, `gambit_ros/`, `gambit_cpp/`, `firmware/stm32/`, filled-in configs and launch file. Its README is kept in `docs/archive/README_notebooks_branch.md` |
+| `claude/gallant-cori-mzj05y` | `docs/PROJECT_VERSIONS.md` |

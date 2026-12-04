@@ -3,3 +3,18 @@
 # Extra tools used by the plan (install when you reach them):
 #   Stockfish binary (apt install stockfish), lc0 + Maia weights, LeRobot, ROS 2 + Gazebo.
 -e gambit_vision[dev]
+
+# Notebooks (docs/notebooks.md): everything needed to run them on a laptop or in Colab.
+# GPU/hardware extras are installed inside the run_*.ipynb notebooks that need them
+# (torch/torchvision, pyserial, lerobot, onnxruntime, ultralytics).
+numpy
+scipy
+pandas
+matplotlib
+scikit-learn
+pyyaml
+chess                     # python-chess
+opencv-contrib-python     # includes cv2.aruco
+jupyter
+nbclient
+ipykernel

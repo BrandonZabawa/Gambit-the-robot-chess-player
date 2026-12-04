@@ -23,3 +23,7 @@ calibration/*
 build/
 install/
 log/
+
+# C++ and firmware builds
+gambit_cpp/build/
+firmware/stm32/build/
