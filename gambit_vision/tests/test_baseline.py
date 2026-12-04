@@ -1,3 +1,5 @@
+"""Tests for baseline.py: the hand-crafted features and the scikit-learn classifier wrapper."""
+
 import numpy as np
 import pytest
 
@@ -8,6 +10,7 @@ pytest.importorskip("sklearn")
 
 
 def mean_rgb(crop):
+    """Toy feature (mean color) so classifier tests don't depend on the real features."""
     return crop.reshape(-1, 3).mean(axis=0) / 255.0
 
 
@@ -27,10 +30,12 @@ def fake_data(n=60, seed=0):
 
 @pytest.fixture
 def fake_feature(monkeypatch):
+    """Register mean_rgb as a feature for the duration of one test."""
     monkeypatch.setitem(baseline.FEATURES, "mean_rgb", mean_rgb)
 
 
 def test_unknown_feature_and_target():
+    """Unknown feature, target or classifier names raise ValueError instead of failing later."""
     with pytest.raises(ValueError):
         baseline.extract_features([np.zeros((4, 4, 3), np.uint8)], ["nope"])
     with pytest.raises(ValueError):
@@ -41,6 +46,7 @@ def test_unknown_feature_and_target():
 
 @pytest.mark.parametrize("kind", ["svm", "random_forest", "logistic"])
 def test_fit_predict_save_load(fake_feature, tmp_path, kind):
+    """Each classifier kind fits separable fake data, gives valid probabilities, and survives save/load."""
     crops, y = fake_data()
     clf = BaselineClassifier(["mean_rgb"], classifier=kind).fit(crops, y)
     p = clf.predict_proba(crops[:6], target="color3")
@@ -54,6 +60,7 @@ def test_fit_predict_save_load(fake_feature, tmp_path, kind):
 
 
 def test_hsv_histogram():
+    """The HSV histogram has the right length, sums to 1, and puts a solid color in one bin."""
     red = np.zeros((20, 10, 3), np.uint8)
     red[..., 0] = 255
     h = baseline.hsv_histogram(red, bins=(8, 4, 4))
@@ -64,6 +71,7 @@ def test_hsv_histogram():
 
 
 def test_edge_density():
+    """Flat crops have zero edge density, a checkerboard has high density everywhere, grid size sets the length."""
     flat = np.full((40, 40, 3), 128, np.uint8)
     e = baseline.edge_density(flat, grid=2)
     assert e.shape == (5,) and np.allclose(e, 0)
@@ -76,6 +84,7 @@ def test_edge_density():
 
 
 def test_lbp_histogram():
+    """LBP codes: flat image -> all one code, random texture -> some non-uniform codes, straight edge -> only uniform codes."""
     const = np.full((20, 10, 3), 77, np.uint8)
     h = baseline.lbp_histogram(const, points=8, radius=1)
     assert h.shape == (10,) and np.isclose(h.sum(), 1)
@@ -91,12 +100,14 @@ def test_lbp_histogram():
 
 
 def test_extract_features_real_features():
+    """All three real features concatenate to the expected (N, 128 + 5 + 10) float32 matrix."""
     crops = [np.random.default_rng(i).integers(0, 256, (200, 100, 3), dtype=np.uint8) for i in range(3)]
     X = baseline.extract_features(crops, ["hsv_hist", "edge_density", "lbp"])
     assert X.shape == (3, 128 + 5 + 10) and X.dtype == np.float32
 
 
 def test_predict_proba_missing_class(fake_feature):
+    """A class absent from training still gets a (zero) probability column, so shapes stay fixed."""
     crops, y = fake_data()
     keep = y["color3"] != 2  # no black pieces in training data
     crops = [c for c, k in zip(crops, keep) if k]
@@ -107,6 +118,7 @@ def test_predict_proba_missing_class(fake_feature):
 
 
 def test_train_baseline_end_to_end(tmp_path):
+    """train_baseline reads real manifests, fits, saves the model and writes a val report with confusion matrices."""
     cv2 = pytest.importorskip("cv2")
     import json
     from types import SimpleNamespace

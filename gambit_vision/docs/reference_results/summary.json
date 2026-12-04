@@ -1,0 +1,446 @@
+{
+  "device": "cpu",
+  "test_sessions": [
+    "sim_s5"
+  ],
+  "calibration": {
+    "views_rendered": 25,
+    "views_used": 25,
+    "rms_px": 0.16119712964425437,
+    "mean_reprojection_error_px": 0.12795836210250855,
+    "intrinsics_error_pct": {
+      "fx": 0.060328662212012454,
+      "fy": 0.07886341882959132,
+      "cx": 0.3026256114993764,
+      "cy": 0.0238406216191341
+    },
+    "K_true": [
+      [
+        622.2386783240659,
+        0.0,
+        320.0
+      ],
+      [
+        0.0,
+        622.2386783240659,
+        240.0
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ],
+    "K_est": [
+      [
+        621.8632900536672,
+        0.0,
+        319.031598043202
+      ],
+      [
+        0.0,
+        621.7479596290594,
+        239.94278250811408
+      ],
+      [
+        0.0,
+        0.0,
+        1.0
+      ]
+    ]
+  },
+  "board_geometry": {
+    "frames": 20,
+    "markers_detected": 19,
+    "square_center_error_mean_px": 0.29833972799886155,
+    "square_center_error_max_px": 0.7596826201552468,
+    "frames_all_centers_in_correct_square": 19
+  },
+  "capture": {
+    "sim_s1": {
+      "session_id": "sim_s1",
+      "frames": 82,
+      "skipped": 0,
+      "crops": 5248
+    },
+    "sim_s2": {
+      "session_id": "sim_s2",
+      "frames": 82,
+      "skipped": 0,
+      "crops": 5248
+    },
+    "sim_s3": {
+      "session_id": "sim_s3",
+      "frames": 70,
+      "skipped": 0,
+      "crops": 4480
+    },
+    "sim_s4": {
+      "session_id": "sim_s4",
+      "frames": 82,
+      "skipped": 0,
+      "crops": 5248
+    },
+    "sim_s5": {
+      "session_id": "sim_s5",
+      "frames": 82,
+      "skipped": 0,
+      "crops": 5248
+    }
+  },
+  "training": {
+    "baseline_seconds": 283.34879207611084,
+    "cnn_seconds": 2465.3287451267242,
+    "cnn_pretrained": false,
+    "baseline_report": {
+      "features": [
+        "hsv_hist",
+        "edge_density",
+        "lbp"
+      ],
+      "classifier": "random_forest",
+      "targets": [
+        "occupancy",
+        "color3"
+      ],
+      "train_sessions": [
+        "sim_s1",
+        "sim_s2",
+        "sim_s3"
+      ],
+      "val_sessions": [
+        "sim_s4"
+      ],
+      "train": {
+        "occupancy": {
+          "accuracy": 1.0,
+          "n": 14976,
+          "classes": [
+            "empty",
+            "occupied"
+          ],
+          "confusion_matrix": [
+            [
+              8775,
+              0
+            ],
+            [
+              0,
+              6201
+            ]
+          ]
+        },
+        "color3": {
+          "accuracy": 0.9998664529914529,
+          "n": 14976,
+          "classes": [
+            "empty",
+            "white",
+            "black"
+          ],
+          "confusion_matrix": [
+            [
+              8773,
+              2,
+              0
+            ],
+            [
+              0,
+              3021,
+              0
+            ],
+            [
+              0,
+              0,
+              3180
+            ]
+          ]
+        }
+      },
+      "val": {
+        "occupancy": {
+          "accuracy": 0.9230182926829268,
+          "n": 5248,
+          "classes": [
+            "empty",
+            "occupied"
+          ],
+          "confusion_matrix": [
+            [
+              2868,
+              248
+            ],
+            [
+              156,
+              1976
+            ]
+          ]
+        },
+        "color3": {
+          "accuracy": 0.9245426829268293,
+          "n": 5248,
+          "classes": [
+            "empty",
+            "white",
+            "black"
+          ],
+          "confusion_matrix": [
+            [
+              2896,
+              136,
+              84
+            ],
+            [
+              60,
+              1007,
+              3
+            ],
+            [
+              109,
+              4,
+              949
+            ]
+          ]
+        }
+      }
+    },
+    "cnn_history": {
+      "finetune": {
+        "epochs": [
+          {
+            "epoch": 0,
+            "train_loss": 1.5719440085256202,
+            "train_acc": 0.5876736111111112,
+            "val_acc": 0.788109756097561
+          },
+          {
+            "epoch": 1,
+            "train_loss": 1.1911446075154166,
+            "train_acc": 0.7938034188034188,
+            "val_acc": 0.7982088414634146
+          },
+          {
+            "epoch": 2,
+            "train_loss": 1.0249026294192698,
+            "train_acc": 0.8281917735042735,
+            "val_acc": 0.8471798780487805
+          },
+          {
+            "epoch": 3,
+            "train_loss": 0.8209168052571452,
+            "train_acc": 0.8617120726495726,
+            "val_acc": 0.8801448170731707
+          },
+          {
+            "epoch": 4,
+            "train_loss": 0.6611386611420884,
+            "train_acc": 0.8904246794871795,
+            "val_acc": 0.860327743902439
+          },
+          {
+            "epoch": 5,
+            "train_loss": 0.528602075500366,
+            "train_acc": 0.913261217948718,
+            "val_acc": 0.874047256097561
+          },
+          {
+            "epoch": 6,
+            "train_loss": 0.37590788435350114,
+            "train_acc": 0.9431757478632479,
+            "val_acc": 0.9066310975609756
+          },
+          {
+            "epoch": 7,
+            "train_loss": 0.25600489222595835,
+            "train_acc": 0.9580662393162394,
+            "val_acc": 0.9357850609756098
+          }
+        ],
+        "best_epoch": 7,
+        "best_val_acc": 0.9357850609756098
+      }
+    }
+  },
+  "evaluation": {
+    "cnn": {
+      "run_name": "class_reference",
+      "test_sessions": [
+        "sim_s5"
+      ],
+      "n_boards": 82,
+      "n_squares": 5248,
+      "per_square_accuracy": 0.9354039634146342,
+      "occupancy_accuracy": 0.9954268292682927,
+      "color3_accuracy": 0.9954268292682927,
+      "per_class_accuracy": {
+        "empty": 0.9921156373193167,
+        "P": 0.9982014388489209,
+        "N": 0.7763157894736842,
+        "B": 0.8,
+        "R": 0.9939024390243902,
+        "Q": 0.4383561643835616,
+        "K": 1.0,
+        "p": 0.8607594936708861,
+        "n": 0.5794392523364486,
+        "b": 0.6714285714285714,
+        "r": 0.9,
+        "q": 0.5333333333333333,
+        "k": 0.7682926829268293
+      },
+      "full_board_accuracy": 0.036585365853658534,
+      "mean_squares_wrong": 4.134146341463414,
+      "legal_rate": 0.04878048780487805,
+      "low_confidence_threshold": 0.6,
+      "accuracy_high_confidence": 0.957867412140575,
+      "accuracy_low_confidence": 0.4666666666666667,
+      "flagged_fraction": 0.04573170731707317,
+      "errors_caught_by_flag": 0.3775811209439528,
+      "n_illegal_boards": 78,
+      "repair_rate": 1.0,
+      "repair_made_board_correct": 0.2564102564102564,
+      "per_square_accuracy_repaired": 0.9453125,
+      "full_board_accuracy_repaired": 0.2804878048780488,
+      "legal_rate_repaired": 1.0
+    },
+    "baseline": {
+      "run_name": "class_reference_baseline",
+      "model": "baseline",
+      "test_sessions": [
+        "sim_s5"
+      ],
+      "n_boards": 82,
+      "n_squares": 5248,
+      "occupancy_accuracy": 0.7463795731707317,
+      "occupancy_full_board_accuracy": 0.0,
+      "occupancy_per_class_accuracy": {
+        "empty": 0.9825886990801577,
+        "occupied": 0.42014519056261346
+      },
+      "color3_accuracy": 0.6059451219512195,
+      "color3_full_board_accuracy": 0.0,
+      "color3_per_class_accuracy": {
+        "empty": 0.9983574244415243,
+        "white": 0.12455830388692579,
+        "black": 0.0
+      }
+    }
+  },
+  "moves": {
+    "totals": {
+      "n_moves": 95,
+      "correct": 94,
+      "wrong": 1,
+      "missed": 0,
+      "spurious": 0,
+      "ambiguous": 2,
+      "move_accuracy": 0.9894736842105263
+    },
+    "special_moves": {
+      "castling": {
+        "total": 2,
+        "correct": 2
+      },
+      "en_passant": {
+        "total": 1,
+        "correct": 1
+      },
+      "promotion": {
+        "total": 1,
+        "correct": 0
+      }
+    },
+    "games": [
+      {
+        "game": "special",
+        "n_moves": 15,
+        "correct": 14,
+        "move_accuracy": 0.9333333333333333,
+        "wrong": 1,
+        "missed": 0,
+        "spurious": 0,
+        "ambiguous": 2,
+        "resyncs": 1,
+        "special_moves": {
+          "castling": {
+            "total": 2,
+            "correct": 2,
+            "accuracy": 1.0
+          },
+          "en_passant": {
+            "total": 1,
+            "correct": 1,
+            "accuracy": 1.0
+          },
+          "promotion": {
+            "total": 1,
+            "correct": 0,
+            "accuracy": 0.0
+          }
+        },
+        "game_completed": false,
+        "n_stable_events": 15
+      },
+      {
+        "game": "m5_0",
+        "n_moves": 40,
+        "correct": 40,
+        "move_accuracy": 1.0,
+        "wrong": 0,
+        "missed": 0,
+        "spurious": 0,
+        "ambiguous": 0,
+        "resyncs": 0,
+        "special_moves": {
+          "castling": {
+            "total": 0,
+            "correct": 0,
+            "accuracy": null
+          },
+          "en_passant": {
+            "total": 0,
+            "correct": 0,
+            "accuracy": null
+          },
+          "promotion": {
+            "total": 0,
+            "correct": 0,
+            "accuracy": null
+          }
+        },
+        "game_completed": true,
+        "n_stable_events": 40
+      },
+      {
+        "game": "m5_1",
+        "n_moves": 40,
+        "correct": 40,
+        "move_accuracy": 1.0,
+        "wrong": 0,
+        "missed": 0,
+        "spurious": 0,
+        "ambiguous": 0,
+        "resyncs": 0,
+        "special_moves": {
+          "castling": {
+            "total": 0,
+            "correct": 0,
+            "accuracy": null
+          },
+          "en_passant": {
+            "total": 0,
+            "correct": 0,
+            "accuracy": null
+          },
+          "promotion": {
+            "total": 0,
+            "correct": 0,
+            "accuracy": null
+          }
+        },
+        "game_completed": true,
+        "n_stable_events": 40
+      }
+    ]
+  },
+  "seconds": 3079.558999300003
+}
