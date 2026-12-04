@@ -189,6 +189,7 @@ Until the Wiki exists, this README describes the project and `docs/ROADMAP.md` h
 | 2026-11-18 | Gazebo world, board, pieces, camera and arm controllers tested headless (`docs/gazebo.md`). |
 | 2026-11-26 | Vision package set up; M4 classifiers, board assembly and evaluation, and M5 move detection implemented with tests (PRs #1, #2). |
 | 2026-12-01 | Roadmap updated: class report only, MVP by mid-January, Recruiter core by ~July 2027, hard cap Sep 2027 (`docs/ROADMAP.md`). Repo cleaned up. |
+| 2026-12-04 | CAP 5415 report and class reference solution merged (PR #4). All branches merged into `main`: design notebooks, ROS 2/C++/firmware skeletons, project versions doc, archived README drafts. |
 
 ---
 
@@ -262,8 +263,12 @@ Full version with dates, scenarios and cut rules: [docs/ROADMAP.md](docs/ROADMAP
 | `gambit_vision/` | Python package: calibration, capture, baseline, ResNet-18, board assembly, evaluation, chesscog comparison, move detection | M4/M5 implemented and tested; M3 and capture empty |
 | `gambit_bringup/` | Gazebo world, models (board, pieces, camera, ArUco markers), configs (`board.yaml` is the source of truth for geometry) | World tested; some configs still empty |
 | `gambit_description/` | SO-ARM101 URDF and meshes | Done |
-| `gambit_arm/`, `gambit_game/`, `gambit_sim/` | Arm control, game loop, simulation tools | Placeholders (empty files) |
-| `docs/` | `ROADMAP.md` (plan), `gazebo.md` (sim setup) | |
+| `gambit_arm/`, `gambit_game/`, `gambit_sim/` | Arm control, game loop, simulation tools | Placeholder modules; design notebooks in each `notebooks/` folder |
+| `gambit_teach/` | Player model and teaching policy | Design notebooks only |
+| `gambit_ros/`, `gambit_cpp/`, `firmware/stm32/` | ROS 2 nodes, C++ layer, STM32 firmware | Design skeletons |
+| `gambit_vision/docs/report/` | CAP 5415 project report (LaTeX source, figures, PDF) | Done |
+| `*/notebooks/` | The whole design as notebooks: signatures, design notes, test plans (see `docs/notebooks.md`) | Skeletons to fill in |
+| `docs/` | `ROADMAP.md` (plan), `gazebo.md` (sim setup), `notebooks.md` (notebook conventions), `PROJECT_VERSIONS.md` (project sizes compared), `archive/` (earlier README drafts) | |
 
 Run the vision tests:
 
@@ -272,7 +277,7 @@ pip install -e "gambit_vision[train,dev]"
 python -m pytest -q gambit_vision/tests
 ```
 
-Branches: `main` holds the working code; `claude/gambit-full-design-notebooks` is a notebook practice branch with the whole design as skeletons (do not merge into `main`).
+Branches: everything is merged into `main`. The working vision code and the CAP 5415 report are kept as they are; the notebook design skeletons from `claude/gambit-full-design-notebooks` sit alongside them, and the alternative README drafts from the other branches are kept in `docs/archive/`.
 
 ## License
 
