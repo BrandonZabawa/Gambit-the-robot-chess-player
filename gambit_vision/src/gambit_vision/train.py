@@ -295,7 +295,7 @@ def train_cnn(cfg, run_name: str | None = None) -> Path:
 
 
 class CNNClassifier:
-    """Inference wrapper: crops -> (N, 13) probabilities (docs/contracts.md).
+    """Inference wrapper: crops -> (N, 13) probabilities (docs/vision/contracts.md).
 
     Every consumer of the CNN (evaluation, capture.frame_to_probs, move detection)
     goes through this class, so preprocessing is guaranteed to match validation.

@@ -15,9 +15,9 @@ this file together.
 |---|---|---|
 | M1 | Repository, README, docs, demo video | In progress (this cleanup) |
 | M2 | Arm bring-up and calibration (sim first, then real arm) | Gazebo world, URDF and controllers work (`docs/gazebo.md`); real arm not started |
-| **M3** | **Camera and board calibration** (class) | **Not started** (`gambit_vision/docs/M3_calibration_TODO.md`) |
-| **M4** | **Board state recognition** (class) | **Classifiers, assembly, evaluation implemented; capture not written** (`gambit_vision/docs/M4_board_state_TODO.md`) |
-| **M5** | **Move detection** (class) | **Implemented, tested on synthetic games** (`gambit_vision/docs/M5_move_detection_TODO.md`) |
+| **M3** | **Camera and board calibration** (class) | **Not started** (`docs/vision/M3_calibration_TODO.md`) |
+| **M4** | **Board state recognition** (class) | **Classifiers, assembly, evaluation implemented; capture not written** (`docs/vision/M4_board_state_TODO.md`) |
+| **M5** | **Move detection** (class) | **Implemented, tested on synthetic games** (`docs/vision/M5_move_detection_TODO.md`) |
 | M6 | Engine integration: Stockfish + Maia over UCI | Not started |
 | M7 | Piece pick-and-place | Not started |
 | M8 | Game loop and recovery (teleport in sim, then real arm) | Not started |

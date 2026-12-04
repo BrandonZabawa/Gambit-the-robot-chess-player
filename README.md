@@ -3,6 +3,8 @@
 > **Status:** Mark-I in active development. Vision board-state recognition (M4) and move detection (M5) are implemented and tested on synthetic data; calibration (M3), capture, the engine, the game loop and the real arm are next. Not yet a finished chess player.
 >
 > **Plan:** deliverable IDs, status, timeline and decisions live in [docs/ROADMAP.md](docs/ROADMAP.md). Gazebo setup: [docs/gazebo.md](docs/gazebo.md).
+>
+> **CAP 5415 report:** [docs/report/UCFID-ZabawaBrandon-Project.pdf](docs/report/UCFID-ZabawaBrandon-Project.pdf) (vision: calibration, board state recognition, move detection). Results: [docs/vision/reference_results/](docs/vision/reference_results/SUMMARY.md). All docs: [docs/README.md](docs/README.md).
 
 Gambit is an SO-ARM101 robot arm that plays physical chess against a human and adapts to that player's habits in order to teach them. The long-term goal is a platform that teaches complex board games by playing them, not by lecturing about them.
 
@@ -266,9 +268,9 @@ Full version with dates, scenarios and cut rules: [docs/ROADMAP.md](docs/ROADMAP
 | `gambit_arm/`, `gambit_game/`, `gambit_sim/` | Arm control, game loop, simulation tools | Placeholder modules; design notebooks in each `notebooks/` folder |
 | `gambit_teach/` | Player model and teaching policy | Design notebooks only |
 | `gambit_ros/`, `gambit_cpp/`, `firmware/stm32/` | ROS 2 nodes, C++ layer, STM32 firmware | Design skeletons |
-| `gambit_vision/docs/report/` | CAP 5415 project report (LaTeX source, figures, PDF) | Done |
+| `docs/report/` | CAP 5415 project report (PDF and figures) | Done |
 | `*/notebooks/` | The whole design as notebooks: signatures, design notes, test plans (see `docs/notebooks.md`) | Skeletons to fill in |
-| `docs/` | `ROADMAP.md` (plan), `gazebo.md` (sim setup), `notebooks.md` (notebook conventions), `PROJECT_VERSIONS.md` (project sizes compared), `archive/` (earlier README drafts) | |
+| `docs/` | All documentation, indexed in `docs/README.md`: `ROADMAP.md` (plan), `report/` (CAP 5415 report), `vision/` (vision design docs, data contracts, reference results), `gazebo.md`, `notebooks.md`, `PROJECT_VERSIONS.md`, `archive/` | |
 
 Run the vision tests:
 

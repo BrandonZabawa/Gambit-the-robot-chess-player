@@ -21,7 +21,7 @@ Sim first: there is no physical board yet, so the first sessions come from Gazeb
 - [ ] **Sim data generator** (`capture.py` or `gambit_sim/`): replay PGN games by teleporting
       pieces (`/world/gambit_chess/set_pose`, see `docs/gazebo.md`), grab one `/camera/image`
       frame per ply, compute the board corners from the known camera pose, cut 64 crops with
-      `dataset.crops_from_image`, write `manifest.csv` exactly as in `docs/contracts.md`.
+      `dataset.crops_from_image`, write `manifest.csv` exactly as in `docs/vision/contracts.md`.
 - [ ] Vary lighting (and a little camera jitter) per session; name sessions `sim_*`.
 - [ ] Save the full warped frame and the raw frame per ply (raw frames are what chesscog needs).
 - [ ] Target: 5+ sessions (e.g. 3 train, 1 val, 1 test), at least 50 positions in the test set.

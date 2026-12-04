@@ -13,7 +13,7 @@ Design
 
 Work done (M4/M5): commands for every M4 and M5 stage. The end-to-end simulated
 run (M3 calibration + homography, M4 capture, training, M5) is
-scripts/run_class_pipeline.py; see docs/REFERENCE.md.
+scripts/run_class_pipeline.py; see docs/vision/REFERENCE.md.
 """
 
 from pathlib import Path
